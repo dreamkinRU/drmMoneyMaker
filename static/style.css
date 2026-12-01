@@ -45,7 +45,7 @@ a:hover { text-decoration: underline; }
 }
 .brand { font-weight: 800; font-size: 21px; color: var(--text); justify-self: start; letter-spacing: .01em; }
 .brand:hover { text-decoration: none; color: var(--text); }
-.brand .flip { display: inline-block; transform: rotate(180deg); position: relative; top: 5px; color: var(--green); }
+.brand .flip { display: inline-block; transform: rotate(180deg); position: relative; top: -3px; color: var(--green); }
 .brand .bang { color: var(--green); }
 
 .hsearch {
@@ -102,7 +102,9 @@ a:hover { text-decoration: underline; }
 .dd-menu a:hover { background: var(--accent-soft); text-decoration: none; color: var(--accent); }
 .dd-sep { height: 1px; background: var(--border); margin: 6px 4px; }
 
-.filterbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.filterbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.filterbar .fchip.reset { margin-left: auto; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; min-height: 30px; }
 .fsep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; flex: none; }
 .fchip {
   display: inline-flex; align-items: center; gap: 7px;

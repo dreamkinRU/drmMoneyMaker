@@ -2,49 +2,38 @@
 {% block content %}
 {% set any_filter = q or f_types or f_cats or f_invs or f_autos or f_label or show_arch or tag_ids or sort != 'new' %}
 {% if f_label == 'archived' %}{% set lbl_name = 'В архиве' %}{% elif f_label %}{% set ln = nav_labels|selectattr('id', 'equalto', f_label|int)|first %}{% set lbl_name = ln.name if ln else 'Метка' %}{% else %}{% set lbl_name = 'все' %}{% endif %}
-<form method="get" action="{{ url_for('index') }}" class="filterbar">
+<form method="get" action="{{ url_for('index') }}" class="filterbar" id="filterbar">
   <input type="hidden" name="q" value="{{ q }}">
-  {% if q %}<a class="fchip" href="{{ chip_url_without('q') }}" title="Убрать поиск">«{{ q }}» ✕</a>{% endif %}
-  {% for tv in f_types %}<a class="fchip" href="{{ chip_url_without('type', tv) }}">{{ types.get(tv, tv) }} ✕</a>{% endfor %}
-  {% for cv in f_cats %}<a class="fchip" href="{{ chip_url_without('category', cv) }}">{{ cv }} ✕</a>{% endfor %}
-  {% for iv in f_invs %}<a class="fchip" href="{{ chip_url_without('invest', iv) }}">{{ invest.get(iv, iv) }} ✕</a>{% endfor %}
-  {% for av in f_autos %}<a class="fchip" href="{{ chip_url_without('automation', av) }}">{{ automation.get(av, av) }} ✕</a>{% endfor %}
-  {% if f_label == 'archived' %}<a class="fchip" href="{{ chip_url_without('label') }}">В архиве ✕</a>
-  {% elif f_label %}<a class="fchip" href="{{ chip_url_without('label') }}">{{ lbl_name }} ✕</a>{% endif %}
-  {% for tid in tag_ids %}{% set tn = tags_all|selectattr('id', 'equalto', tid)|first %}<a class="fchip" href="{{ chip_url_without('tag', tid|string) }}">#{{ tn.name if tn else tid }} ✕</a>{% endfor %}
-  {% if show_arch %}<a class="fchip" href="{{ chip_url_without('show_archived') }}">Архивные ✕</a>{% endif %}
-  {% if sort != 'new' %}<a class="fchip" href="{{ chip_url_without('sort') }}">Сортировка ✕</a>{% endif %}
-  <span class="fsep"></span>
   <div class="dd">
-    <button type="button" class="txt-btn">{% if f_types %}Тип ({{ f_types|length }}) ▾{% else %}Тип: все ▾{% endif %}</button>
+    <button type="button" class="txt-btn" id="fbtn-type">{% if f_types %}Тип ({{ f_types|length }}) ▾{% else %}Тип: все ▾{% endif %}</button>
     <div class="dd-menu tags-menu">
-      {% for k, v in types.items() %}<label class="chip"><input type="checkbox" name="type" value="{{ k }}" {% if k in f_types %}checked{% endif %} onchange="this.form.submit()">{{ v }}</label>{% endfor %}
+      {% for k, v in types.items() %}<label class="chip"><input type="checkbox" name="type" value="{{ k }}" {% if k in f_types %}checked{% endif %} onchange="applyFilters(this.form)">{{ v }}</label>{% endfor %}
     </div>
   </div>
   <div class="dd">
-    <button type="button" class="txt-btn">{% if f_cats %}Категория ({{ f_cats|length }}) ▾{% else %}Категория: все ▾{% endif %}</button>
+    <button type="button" class="txt-btn" id="fbtn-cat">{% if f_cats %}Категория ({{ f_cats|length }}) ▾{% else %}Категория: все ▾{% endif %}</button>
     <div class="dd-menu tags-menu">
-      {% for c in categories %}<label class="chip"><input type="checkbox" name="category" value="{{ c }}" {% if c in f_cats %}checked{% endif %} onchange="this.form.submit()">{{ c }}</label>{% endfor %}
+      {% for c in categories %}<label class="chip"><input type="checkbox" name="category" value="{{ c }}" {% if c in f_cats %}checked{% endif %} onchange="applyFilters(this.form)">{{ c }}</label>{% endfor %}
     </div>
   </div>
   <div class="dd">
-    <button type="button" class="txt-btn">{% if f_invs %}Вложения ({{ f_invs|length }}) ▾{% else %}Вложения: все ▾{% endif %}</button>
+    <button type="button" class="txt-btn" id="fbtn-inv">{% if f_invs %}Вложения ({{ f_invs|length }}) ▾{% else %}Вложения: все ▾{% endif %}</button>
     <div class="dd-menu tags-menu">
-      {% for k, v in invest.items() %}<label class="chip"><input type="checkbox" name="invest" value="{{ k }}" {% if k in f_invs %}checked{% endif %} onchange="this.form.submit()">{{ v }}</label>{% endfor %}
+      {% for k, v in invest.items() %}<label class="chip"><input type="checkbox" name="invest" value="{{ k }}" {% if k in f_invs %}checked{% endif %} onchange="applyFilters(this.form)">{{ v }}</label>{% endfor %}
     </div>
   </div>
   <div class="dd">
-    <button type="button" class="txt-btn">{% if f_autos %}Авто ({{ f_autos|length }}) ▾{% else %}Авто: все ▾{% endif %}</button>
+    <button type="button" class="txt-btn" id="fbtn-auto">{% if f_autos %}Авто ({{ f_autos|length }}) ▾{% else %}Авто: все ▾{% endif %}</button>
     <div class="dd-menu tags-menu">
-      {% for k, v in automation.items() %}<label class="chip"><input type="checkbox" name="automation" value="{{ k }}" {% if k in f_autos %}checked{% endif %} onchange="this.form.submit()">{{ v }}</label>{% endfor %}
+      {% for k, v in automation.items() %}<label class="chip"><input type="checkbox" name="automation" value="{{ k }}" {% if k in f_autos %}checked{% endif %} onchange="applyFilters(this.form)">{{ v }}</label>{% endfor %}
     </div>
   </div>
-  <button type="button" class="txt-btn" data-modal-open="modal-labels">Метка: {{ lbl_name }} ▾</button>
+  <button type="button" class="txt-btn" id="fbtn-label" data-modal-open="modal-labels">Метка: {{ lbl_name }} ▾</button>
   <div class="dd">
-    <button type="button" class="txt-btn">Теги{% if tag_ids %} ({{ tag_ids|length }}){% endif %} ▾</button>
+    <button type="button" class="txt-btn" id="fbtn-tags">Теги{% if tag_ids %} ({{ tag_ids|length }}){% endif %} ▾</button>
     <div class="dd-menu tags-menu">
       {% for t in tags_all %}
-      <label class="chip"><input type="checkbox" name="tag" value="{{ t.id }}" {% if t.id in tag_ids %}checked{% endif %} onchange="this.form.submit()"><span class="dot" style="background:{{ t.color }}"></span>{{ t.name }}</label>
+      <label class="chip"><input type="checkbox" name="tag" value="{{ t.id }}" {% if t.id in tag_ids %}checked{% endif %} onchange="applyFilters(this.form)"><span class="dot" style="background:{{ t.color }}"></span>{{ t.name }}</label>
       {% else %}
       <span class="muted" style="padding:6px 8px">пока нет тегов — <a href="{{ url_for('tags_page') }}">создать</a></span>
       {% endfor %}
@@ -55,11 +44,26 @@
   {% if any_filter %}<a class="fchip reset" href="{{ url_for('index') }}">Сброс ✕</a>{% endif %}
 </form>
 
+<div id="dynamic">
+<div class="chips-row" id="chips-row">
+  {% if q %}<a class="fchip" data-ajax href="{{ chip_url_without('q') }}" title="Убрать поиск">«{{ q }}» ✕</a>{% endif %}
+  {% for tv in f_types %}<a class="fchip" data-ajax href="{{ chip_url_without('type', tv) }}">{{ types.get(tv, tv) }} ✕</a>{% endfor %}
+  {% for cv in f_cats %}<a class="fchip" data-ajax href="{{ chip_url_without('category', cv) }}">{{ cv }} ✕</a>{% endfor %}
+  {% for iv in f_invs %}<a class="fchip" data-ajax href="{{ chip_url_without('invest', iv) }}">{{ invest.get(iv, iv) }} ✕</a>{% endfor %}
+  {% for av in f_autos %}<a class="fchip" data-ajax href="{{ chip_url_without('automation', av) }}">{{ automation.get(av, av) }} ✕</a>{% endfor %}
+  {% if f_label == 'archived' %}<a class="fchip" data-ajax href="{{ chip_url_without('label') }}">В архиве ✕</a>
+  {% elif f_label %}<a class="fchip" data-ajax href="{{ chip_url_without('label') }}">{{ lbl_name }} ✕</a>{% endif %}
+  {% for tid in tag_ids %}{% set tn = tags_all|selectattr('id', 'equalto', tid)|first %}<a class="fchip" data-ajax href="{{ chip_url_without('tag', tid|string) }}">#{{ tn.name if tn else tid }} ✕</a>{% endfor %}
+  {% if show_arch %}<a class="fchip" data-ajax href="{{ chip_url_without('show_archived') }}">Архивные ✕</a>{% endif %}
+  {% if sort != 'new' %}<a class="fchip" data-ajax href="{{ chip_url_without('sort') }}">Сортировка ✕</a>{% endif %}
+  {% if not any_filter %}<span class="muted small">Фильтры не применены</span>{% endif %}
+</div>
+
 <div class="layout">
   <section class="panel ilist">
     <p class="muted list-head">Найдено: {{ total }} · страница {{ page }} из {{ pages }} · всего идей: {{ stats.total }} · <a href="{{ url_for('index', label='archived') }}">в архиве: {{ stats.archived }}</a></p>
     {% for idea, tags, labels, sc, sd in ideas %}
-    <a class="irow {% if idea.id == sel_id %}active{% endif %}" href="{{ sel_url(idea.id) }}">
+    <a class="irow {% if idea.id == sel_id %}active{% endif %}" data-ajax href="{{ sel_url(idea.id) }}">
       <span class="irow-top">
         <span class="ldot" style="background:{{ labels[0].color if labels else '#3a4457' }}"></span>
         <b>{{ idea.title }}</b>
@@ -72,9 +76,9 @@
     {% endfor %}
     {% if pages > 1 %}
     <nav class="pager inlist">
-      {% if page > 1 %}<a class="btn ghost" href="{{ page_url(page - 1) }}">← назад</a>{% endif %}
+      {% if page > 1 %}<a class="btn ghost" data-ajax href="{{ page_url(page - 1) }}">← назад</a>{% endif %}
       <span class="muted">стр. {{ page }} / {{ pages }}</span>
-      {% if page < pages %}<a class="btn ghost" href="{{ page_url(page + 1) }}">вперёд →</a>{% endif %}
+      {% if page < pages %}<a class="btn ghost" data-ajax href="{{ page_url(page + 1) }}">вперёд →</a>{% endif %}
     </nav>
     {% endif %}
   </section>
@@ -144,6 +148,7 @@
     <p class="muted">Список пуст — измените фильтры или <a href="{{ url_for('index') }}">сбросьте их</a>.</p>
     {% endif %}
   </aside>
+</div>
 </div>
 
 <div class="modal" id="modal-labels">
