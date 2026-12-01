@@ -3,6 +3,5 @@ __pycache__/
 .venv/
 data/
 uploads/
-site/
 .app.pid
 app.log

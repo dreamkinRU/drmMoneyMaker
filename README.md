@@ -89,36 +89,6 @@ Linux/macOS: `./update.sh` / `./update.sh --docker`
 
 Приложение слушает `127.0.0.1:8000` — только локальный доступ. Загрузка файлов ограничена расширениями и размером 25 МБ; отдача файлов — только из `uploads/` по имени вида `<uuid32>.<ext>` (проверка регуляркой, защита от path traversal).
 
-## Статическая версия для GitHub Pages (dreamkinru.github.io)
-
-GitHub Pages отдаёт только статику, поэтому есть экспорт: «замены процессов» такие —
-Flask-маршруты → заранее сгенерированные `idea-N.html`, SQLite → `data.js` (JSON),
-фильтры/поиск → `app.js`, метки с комментариями/теги/загрузки → `idea.js` + `localStorage` браузера
-(хранятся только на устройстве посетителя).
-
-```bash
-python seed/seed.py          # заполнить локальную БД
-python export_static.py      # сгенерировать папку site/
-```
-
-Папка `site/` (в .gitignore) целиком заливается в свой Pages-репозиторий — это делает владелец аккаунта со своей машины.
-Готовый one-liner: Windows — `deploy_pages.bat`, Linux/macOS — `./deploy_pages.sh` (сид → экспорт → пуш ветки `gh-pages`; Pages включается в Settings → Pages → gh-pages / root, сайт будет на https://dreamkinru.github.io/drmMoneyMaker/).
-
-Ручной вариант — залить `site/` в репозиторий `dreamkinRU.github.io` (ветка `main`, корень или подпапка):
-
-```bat
-rem Windows:
-xcopy /s /e /y site\* C:\путь\к\клону\dreamkinRU.github.io\
-```
-
-```bash
-cp -r site/* /путь/к/клону/dreamkinRU.github.io/
-cd /путь/к/клону/dreamkinRU.github.io && git add -A && git commit -m "deploy ideas site" && git push
-```
-
-После push сайт появляется по адресу Pages-репозитория. В статической версии нет серверной записи:
-метки, комментарии, добавленные теги и загруженные картинки (до 400 КБ) живут в localStorage браузера.
-
 ## Живая версия на своём сервере (VPS) — Docker
 
 «Живое» приложение (фильтры, метки, загрузка файлов, своя БД) работает только там, где есть Python-процесс.
