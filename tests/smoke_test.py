@@ -230,6 +230,22 @@ r = c.get("/static/app.js")
 assert r.headers.get("Cache-Control") == "no-store", "static no-store"
 ulog = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "update.log"), encoding="utf-8").read()
 assert "POST /update" in ulog, "update.log written"
+
+# zip-fallback sync_tree: skips data/uploads/.git/logs/.db/.bat, copies the rest
+import tempfile
+with tempfile.TemporaryDirectory() as td:
+    src = os.path.join(td, "src"); dst = os.path.join(td, "dst")
+    os.makedirs(os.path.join(src, "data")); os.makedirs(os.path.join(src, "templates")); os.makedirs(os.path.join(src, ".git"))
+    open(os.path.join(src, "app.py"), "w").write("# new")
+    open(os.path.join(src, "templates", "x.html"), "w").write("x")
+    open(os.path.join(src, "data", "app.db"), "w").write("db")
+    open(os.path.join(src, ".git", "config"), "w").write("g")
+    open(os.path.join(src, "update.bat"), "w").write("bat")
+    open(os.path.join(src, "app.log"), "w").write("log")
+    n = A.sync_tree(src, dst)
+    assert n == 2 and open(os.path.join(dst, "app.py")).read() == "# new", "sync_tree copies code"
+    assert not os.path.exists(os.path.join(dst, "data")) and not os.path.exists(os.path.join(dst, ".git")), "sync_tree skips data/.git"
+    assert not os.path.exists(os.path.join(dst, "update.bat")) and not os.path.exists(os.path.join(dst, "app.log")), "sync_tree skips bat/log"
 assert "upd-form" in js, "ajax update js"
 assert "app.js?v=" in html and "style.css?v=" in html, "static cache-busting by version"
 

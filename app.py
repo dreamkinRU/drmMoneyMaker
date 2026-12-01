@@ -2,11 +2,13 @@ import json
 import mimetypes
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
 import time
 import urllib.parse
+import urllib.request
 import uuid
 
 from flask import (Flask, Response, abort, jsonify, redirect, render_template,
@@ -841,6 +843,49 @@ def no_store_static(resp):
     return resp
 
 
+GITHUB_ZIP = "https://codeload.github.com/dreamkinRU/drmMoneyMaker/zip/refs/heads/main"
+SKIP_DIRS = {"data", "uploads", ".git", "__pycache__", ".venv"}
+SKIP_FILES = {".app.pid", "app.log", "update.log"}
+SKIP_EXT = {".db", ".pyc", ".bat"}  # .bat обновляется через git-путь, zip-ом не трогаем
+
+
+def sync_tree(src_root, dst_root):
+    n = 0
+    for dirpath, dirnames, filenames in os.walk(src_root):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        rel = os.path.relpath(dirpath, src_root)
+        for fn in filenames:
+            if fn in SKIP_FILES or os.path.splitext(fn)[1].lower() in SKIP_EXT:
+                continue
+            src = os.path.join(dirpath, fn)
+            dst = os.path.join(dst_root, rel, fn) if rel != "." else os.path.join(dst_root, fn)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(src, dst)
+            n += 1
+    return n
+
+
+def zip_update():
+    import tempfile
+    import zipfile
+    with tempfile.TemporaryDirectory() as td:
+        zpath = os.path.join(td, "main.zip")
+        req = urllib.request.Request(GITHUB_ZIP, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=120) as r, open(zpath, "wb") as f:
+            shutil.copyfileobj(r, f)
+        with zipfile.ZipFile(zpath) as z:
+            z.extractall(td)
+        inner = [d for d in os.listdir(td) if os.path.isdir(os.path.join(td, d))]
+        src_root = os.path.join(td, inner[0])
+        return sync_tree(src_root, ROOT)
+
+
+def _launch_update_bat():
+    flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+    subprocess.Popen(["cmd", "/c", "start", "/b", "/min", "", "update.bat"],
+                     cwd=ROOT, close_fds=True, creationflags=flags)
+
+
 @app.route("/update", methods=["GET", "POST"])
 def update_app():
     ajax = request.headers.get("X-Requested-With") == "fetch"
@@ -850,19 +895,27 @@ def update_app():
         st = update_status(force=True)
         _upd_log("POST /update: local=%s remote=%s ahead=%s behind=%s win32=%s err=%s" % (
             st["local"], st["remote"], st["ahead"], st["behind"], sys.platform == "win32", st["error"]))
-        if st["behind"] and sys.platform == "win32":
+        if sys.platform == "win32":
             try:
-                flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
-                subprocess.Popen(["cmd", "/c", "start", "/b", "/min", "", "update.bat"],
-                                 cwd=ROOT, close_fds=True, creationflags=flags)
-                launched = True
-                _upd_cache["last"] = "обновление запущено " + time.strftime("%H:%M:%S")
-                _upd_log("launched update.bat")
+                if st["behind"]:
+                    _launch_update_bat()
+                    launched = True
+                    _upd_cache["last"] = "обновление запущено (git) " + time.strftime("%H:%M:%S")
+                    _upd_log("launched update.bat (git path)")
+                elif st["error"] or not st["local"]:
+                    n = zip_update()
+                    _upd_log("zip update: %d files synced" % n)
+                    _launch_update_bat()
+                    launched = True
+                    _upd_cache["last"] = "обновлено через zip (%d файлов), перезапуск " % n + time.strftime("%H:%M:%S")
+                    _upd_log("launched update.bat after zip sync")
+                else:
+                    _upd_cache["last"] = "актуально, проверено " + time.strftime("%H:%M:%S")
             except Exception as e:
                 launch_error = str(e)[:160]
-                _upd_cache["last"] = "ошибка запуска: " + launch_error
-                _upd_log("launch error: " + launch_error)
-        elif not st["behind"]:
+                _upd_cache["last"] = "ошибка обновления: " + launch_error
+                _upd_log("update error: " + launch_error)
+        else:
             _upd_cache["last"] = "актуально, проверено " + time.strftime("%H:%M:%S")
         st = update_status()
         st["launch_error"] = launch_error
