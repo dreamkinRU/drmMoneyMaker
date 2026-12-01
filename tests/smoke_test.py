@@ -25,7 +25,14 @@ PAGES = max(1, math.ceil(TOTAL / 24))
 c = A.app.test_client()
 
 r = c.get("/")
-assert r.status_code == 200 and f"Найдено: {TOTAL} · страница 1 из {PAGES}" in r.get_data(as_text=True), "index"
+html = r.get_data(as_text=True)
+assert r.status_code == 200 and f"Найдено: {TOTAL} · страница 1 из {PAGES}" in html, "index"
+assert "irow" in html and "iprev" in html and "Открыть полностью" in html, "master-detail layout"
+iid = q1("SELECT MAX(id) FROM ideas")
+r = c.get(f"/?sel={iid}")
+assert r.status_code == 200 and "iprev" in r.get_data(as_text=True), "sel param preview"
+r = c.get("/?sel=999999")
+assert r.status_code == 200 and "iprev" in r.get_data(as_text=True), "sel fallback to first row"
 
 fl_none = q1("SELECT COUNT(*) FROM ideas WHERE type='freelance' AND investment='none'")
 r = c.get("/?type=freelance&invest=none")
@@ -86,6 +93,17 @@ r = c.post(f"/step/{sid}/delete")
 assert r.status_code == 302, "delete step"
 r = c.get("/idea/1")
 assert "временный шаг" not in r.get_data(as_text=True), "step deleted"
+
+# step done toggle: галочка в превью и на странице идеи
+sid3 = q1("SELECT id FROM steps WHERE idea_id = 3 ORDER BY ord, id LIMIT 1")
+r = c.post(f"/step/{sid3}/toggle")
+assert r.status_code == 302 and q1("SELECT done FROM steps WHERE id = ?", (sid3,)) == 1, "step toggle on"
+r = c.get("/idea/3")
+assert "step done" in r.get_data(as_text=True), "done class on idea page"
+r = c.get(f"/?sel={iid}")
+assert "mini-steps" in r.get_data(as_text=True), "preview steps block"
+r = c.post(f"/step/{sid3}/toggle")
+assert q1("SELECT done FROM steps WHERE id = ?", (sid3,)) == 0, "step toggle off"
 
 # archive toggle
 r = c.post("/idea/2/archive")
