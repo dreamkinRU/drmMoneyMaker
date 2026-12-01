@@ -930,13 +930,13 @@ def update_app():
 @app.route("/orders")
 def orders_page():
     q = request.args.get("q", "").strip()
-    src = request.args.get("src", "").strip()
+    srcs_f = request.args.getlist("src")
+    cats_f = request.args.getlist("cat")
+    invest_f = request.args.getlist("invest")
+    auto_f = request.args.getlist("auto")
+    status_f = request.args.getlist("status")
     budget_only = request.args.get("budget") == "1"
     show_rej = request.args.get("rej") == "1"
-    cat = request.args.get("cat", "").strip()
-    invest = request.args.get("invest", "").strip()
-    auto = request.args.get("auto", "").strip()
-    status = request.args.get("status", "").strip()
     conn = db.get_db()
     sql = "SELECT * FROM orders WHERE 1=1"
     params = []
@@ -946,37 +946,48 @@ def orders_page():
         sql += " AND (ulower(title) LIKE ? OR ulower(descr) LIKE ?)"
         like = "%" + q.lower() + "%"
         params += [like, like]
-    if src:
-        sql += " AND source = ?"
-        params.append(src)
     if budget_only:
         sql += " AND budget != ''"
-    if cat:
-        sql += " AND cat = ?"
-        params.append(cat)
-    if invest:
-        sql += " AND invest = ?"
-        params.append(invest)
-    if auto:
-        sql += " AND auto = ?"
-        params.append(auto)
-    if status:
-        sql += " AND status = ?"
-        params.append(status)
+    for col, vals in (("source", srcs_f), ("cat", cats_f), ("invest", invest_f),
+                      ("auto", auto_f), ("status", status_f)):
+        vals = [v for v in vals if v]
+        if vals:
+            sql += " AND %s IN (%s)" % (col, ",".join("?" * len(vals)))
+            params += vals
     sql += " ORDER BY CASE WHEN rejected = 0 AND status = 'new' THEN 0 ELSE 1 END, fetched_at DESC, id DESC LIMIT 300"
     rows = conn.execute(sql, params).fetchall()
-    srcs = [r["source"] for r in conn.execute(
-        "SELECT DISTINCT source FROM orders WHERE source != '' ORDER BY source").fetchall()]
-    cats = [r["cat"] for r in conn.execute(
-        "SELECT DISTINCT cat FROM orders WHERE cat != '' ORDER BY cat").fetchall()]
+
+    def counts(col):
+        base = "SELECT %s, COUNT(*) c FROM orders WHERE rejected = 0" % col
+        if col != "source":
+            base += " AND %s != ''" % col
+        if budget_only:
+            base += " AND budget != ''"
+        if q:
+            base += " AND (ulower(title) LIKE ? OR ulower(descr) LIKE ?)"
+            base += " GROUP BY %s ORDER BY c DESC" % col
+            return {r[col]: r["c"] for r in conn.execute(base, ["%" + q.lower() + "%"] * 2).fetchall()}
+        base += " GROUP BY %s ORDER BY c DESC" % col
+        return {r[col]: r["c"] for r in conn.execute(base).fetchall()}
+
+    src_counts = counts("source")
+    cat_counts = counts("cat")
+    invest_counts = counts("invest")
+    auto_counts = counts("auto")
+    status_counts = counts("status")
     n_rej = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 1").fetchone()[0]
     n_new = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 0 AND status = 'new'").fetchone()[0]
+    n_all = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 0").fetchone()[0]
     meta = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
     conn.close()
-    return render_template("orders.html", orders=rows, meta=meta, q=q, src=src,
-                           budget_only=budget_only, show_rej=show_rej, srcs=srcs,
-                           n_rej=n_rej, n_new=n_new, cats=cats, cat=cat, invest=invest,
-                           auto=auto, status=status, act=request.args.get("act", ""),
+    return render_template("orders.html", orders=rows, meta=meta, q=q,
+                           srcs_f=srcs_f, cats_f=cats_f, invest_f=invest_f, auto_f=auto_f,
+                           status_f=status_f, budget_only=budget_only, show_rej=show_rej,
+                           src_counts=src_counts, cat_counts=cat_counts,
+                           invest_counts=invest_counts, auto_counts=auto_counts,
+                           status_counts=status_counts,
+                           n_rej=n_rej, n_new=n_new, n_all=n_all,
+                           act=request.args.get("act", ""),
                            invest_opts=INVEST, auto_opts=AUTOMATION)
 
 
