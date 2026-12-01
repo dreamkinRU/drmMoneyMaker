@@ -200,6 +200,27 @@ a:hover { text-decoration: underline; }
 .new-row td:first-child { border-left: 3px solid var(--green); }
 .ok-btn { color: var(--green); border-color: var(--green); }
 
+.orders-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.orders-layout { display: grid; grid-template-columns: 264px 1fr; gap: 18px; align-items: start; }
+@media (max-width: 940px) { .orders-layout { grid-template-columns: 1fr; } }
+.oftree { position: sticky; top: 76px; max-height: calc(100vh - 100px); overflow: auto; padding: 14px; }
+.oftree details { border-top: 1px solid var(--border); padding: 6px 0; }
+.oftree summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text); padding: 4px 0; }
+.ftree-item { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.ftree-item:hover { background: var(--accent-soft); color: var(--text); }
+.ftree-item span:last-child { margin-left: auto; }
+.ofeed { display: flex; flex-direction: column; gap: 12px; }
+.ocard { margin-bottom: 0; }
+.new-card { border-left: 3px solid var(--green); }
+.ocard-top { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.ocard-title { margin: 6px 0 4px; font-size: 16px; }
+.ocard-title a { color: var(--text); }
+.ocard-title a:hover { color: var(--accent); }
+.ocard-descr { margin: 0 0 8px; font-size: 13px; }
+.ocard-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.ocard-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+.ocard-edit { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+
 .panel {
   background: var(--panel);
   border: 1px solid var(--border);

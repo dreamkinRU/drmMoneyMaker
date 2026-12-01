@@ -286,7 +286,9 @@ assert 'href="/orders"' in html, "orders tab in header"
 assert html.count('href="/orders"') >= 2, "orders link in header and footer"
 assert "position: fixed" in css and "padding-bottom" in css, "footer always visible"
 r = c.get("/orders")
-assert r.status_code == 200 and "Заказы" in r.get_data(as_text=True), "orders page"
+ohtml = r.get_data(as_text=True)
+assert r.status_code == 200 and "Заказы" in ohtml, "orders page"
+assert 'class="oftree' in ohtml and 'class="orders-layout"' in ohtml, "orders variant-5 layout (tree + feed)"
 S.save_orders("ci-test", [{"ext_id": "ci1", "title": "CI тестовый заказ", "url": "https://example.com/o/1",
                            "budget": "бюджет: 5000 руб", "descr": "описание заказа", "published": ""}])
 r = c.get("/orders")
@@ -313,6 +315,9 @@ r = c.get("/orders?cat=" + urllib.parse.quote("SMM/контент"))
 assert "CI тестовый заказ" in r.get_data(as_text=True), "cat filter"
 r = c.get("/orders?auto=semi&status=viewed")
 assert "CI тестовый заказ" in r.get_data(as_text=True), "auto+status filter"
+r = c.get("/orders?cat=" + urllib.parse.quote("SMM/контент") + "&cat=IT")
+assert "CI тестовый заказ" in r.get_data(as_text=True), "multi-cat filter"
+assert 'class="ocard' in r.get_data(as_text=True), "order cards in feed"
 r = c.post(f"/orders/{oid}/view")
 assert q1("SELECT status FROM orders WHERE id = ?", (oid,)) == "viewed", "view keeps viewed"
 r = c.post("/orders/refresh")

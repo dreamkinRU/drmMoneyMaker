@@ -1,113 +1,124 @@
 {% extends "base.html" %}
 {% block title %}Заказы{% endblock %}
 {% block content %}
-<section class="panel">
-  <h1>Заказы ({{ orders|length }}{% if n_new %} · новых: {{ n_new }}{% endif %}{% if n_rej %} · отклонено: {{ n_rej }}{% endif %})</h1>
-  <p class="muted">
-    Публичные ленты источников с галочкой «активен» на странице <a href="{{ url_for('sources_page') }}">Источники</a>.
-    Источник: <b>{{ meta.get('orders_source', 'ещё не загружалось') }}</b> ·
-    последняя загрузка: <b>{{ meta.get('orders_last_fetch', '—') }}</b>
-  </p>
-  {% if meta.get('orders_last_msg') %}<p class="muted">{{ meta.get('orders_last_msg') }}</p>{% endif %}
-  {% if meta.get('orders_last_error') %}<p style="color:var(--red)">Ошибка загрузки: {{ meta.get('orders_last_error') }}</p>{% endif %}
-  <div id="orders-meta" data-err="{{ meta.get('orders_last_error', '') }}" data-msg="{{ meta.get('orders_last_msg', '') }}" data-act="{{ act }}" style="display:none"></div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-    <form class="inline-form" method="post" action="{{ url_for('orders_refresh') }}" id="orders-refresh-form" style="margin-top:0">
-      <button type="submit">⟳ Обновить заказы</button>
-    </form>
-    <form class="inline-form" method="get" action="{{ url_for('orders_page') }}" style="margin-top:0">
-      <input name="q" value="{{ q }}" placeholder="Текст…" style="width:150px">
-      <select name="src" style="width:170px">
-        <option value="">все источники</option>
-        {% for s in srcs %}<option value="{{ s }}" {% if src == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
-      </select>
-      <select name="cat" style="width:150px">
-        <option value="">все ниши</option>
-        {% for c0 in cats %}<option value="{{ c0 }}" {% if cat == c0 %}selected{% endif %}>{{ c0 }}</option>{% endfor %}
-      </select>
-      <select name="invest" style="width:130px">
-        <option value="">вложения: любые</option>
-        {% for v in invest_opts %}<option value="{{ v }}" {% if invest == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
-      </select>
-      <select name="auto" style="width:140px">
-        <option value="">авто: любая</option>
-        {% for a in auto_opts %}<option value="{{ a }}" {% if auto == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
-      </select>
-      <select name="status" style="width:140px">
-        <option value="">статус: любой</option>
-        <option value="new" {% if status == 'new' %}selected{% endif %}>новые</option>
-        <option value="viewed" {% if status == 'viewed' %}selected{% endif %}>прочитанные</option>
-      </select>
-      <label class="muted"><input type="checkbox" name="budget" value="1" {% if budget_only %}checked{% endif %}> с бюджетом</label>
-      <label class="muted"><input type="checkbox" name="rej" value="1" {% if show_rej %}checked{% endif %}> отклонённые</label>
-      <button type="submit">Фильтр</button>
-      {% if q or src or budget_only or show_rej or cat or invest or auto or status %}<a class="txt-btn" href="{{ url_for('orders_page') }}">Сброс</a>{% endif %}
-    </form>
+<div id="orders-meta" data-err="{{ meta.get('orders_last_error', '') }}" data-msg="{{ meta.get('orders_last_msg', '') }}" data-act="{{ act }}" style="display:none"></div>
+<div class="orders-head">
+  <div>
+    <h1 style="margin:0">Заказы <span class="muted small">({{ n_all }} активных · {{ n_new }} новых{% if n_rej %} · {{ n_rej }} отклонено{% endif %})</span></h1>
+    <p class="muted small" style="margin:4px 0 0">
+      Источник: <b>{{ meta.get('orders_source', 'ещё не загружалось') }}</b> · загрузка: <b>{{ meta.get('orders_last_fetch', '—') }}</b>
+      · активные источники настраиваются на странице <a href="{{ url_for('sources_page') }}">Источники</a>
+    </p>
+    {% if meta.get('orders_last_error') %}<p style="color:var(--red);margin:4px 0 0">Ошибка загрузки: {{ meta.get('orders_last_error') }}</p>{% endif %}
   </div>
-  <table class="table" style="margin-top:14px">
-    <thead><tr><th>Заказ</th><th>Полки</th><th>Бюджет</th><th>Загружен</th><th></th></tr></thead>
-    <tbody>
+  <form method="post" action="{{ url_for('orders_refresh') }}" id="orders-refresh-form">
+    <button type="submit">⟳ Обновить заказы</button>
+  </form>
+</div>
+
+<form method="get" action="{{ url_for('orders_page') }}" id="orders-filter-form">
+<div class="orders-layout">
+  <aside class="oftree panel">
+    <input name="q" value="{{ q }}" placeholder="Поиск по тексту…" style="width:100%" onchange="this.form.submit()">
+    <label class="muted small" style="display:block;margin:8px 0 2px"><input type="checkbox" name="budget" value="1" {% if budget_only %}checked{% endif %} onchange="this.form.submit()"> только с бюджетом</label>
+    <label class="muted small" style="display:block;margin:2px 0"><input type="checkbox" name="rej" value="1" {% if show_rej %}checked{% endif %} onchange="this.form.submit()"> показать отклонённые ({{ n_rej }})</label>
+
+    <details open><summary>Статус ({{ status_counts.get('new', 0) + status_counts.get('viewed', 0) }})</summary>
+      {% for v in ['new', 'viewed'] %}
+      <label class="ftree-item"><input type="checkbox" name="status" value="{{ v }}" {% if v in status_f %}checked{% endif %} onchange="this.form.submit()">
+        <span>{{ 'новые' if v == 'new' else 'прочитанные' }}</span><span class="muted small">{{ status_counts.get(v, 0) }}</span></label>
+      {% endfor %}
+    </details>
+
+    <details open><summary>Ниша</summary>
+      {% for v, c in cat_counts.items() %}
+      <label class="ftree-item"><input type="checkbox" name="cat" value="{{ v }}" {% if v in cats_f %}checked{% endif %} onchange="this.form.submit()">
+        <span>{{ v }}</span><span class="muted small">{{ c }}</span></label>
+      {% endfor %}
+    </details>
+
+    <details open><summary>Вложения</summary>
+      {% for v in invest_opts %}
+      <label class="ftree-item"><input type="checkbox" name="invest" value="{{ v }}" {% if v in invest_f %}checked{% endif %} onchange="this.form.submit()">
+        <span>{{ v }}</span><span class="muted small">{{ invest_counts.get(v, 0) }}</span></label>
+      {% endfor %}
+    </details>
+
+    <details open><summary>Автоматизация</summary>
+      {% for v in auto_opts %}
+      <label class="ftree-item"><input type="checkbox" name="auto" value="{{ v }}" {% if v in auto_f %}checked{% endif %} onchange="this.form.submit()">
+        <span>{{ v }}</span><span class="muted small">{{ auto_counts.get(v, 0) }}</span></label>
+      {% endfor %}
+    </details>
+
+    <details open><summary>Источник</summary>
+      {% for v, c in src_counts.items() %}
+      <label class="ftree-item"><input type="checkbox" name="src" value="{{ v }}" {% if v in srcs_f %}checked{% endif %} onchange="this.form.submit()">
+        <span>{{ v }}</span><span class="muted small">{{ c }}</span></label>
+      {% endfor %}
+    </details>
+
+    {% if q or srcs_f or cats_f or invest_f or auto_f or status_f or budget_only or show_rej %}
+      <a class="txt-btn" href="{{ url_for('orders_page') }}" style="display:block;margin-top:10px">Сбросить все фильтры ✕</a>
+    {% endif %}
+  </aside>
+
+  <div class="ofeed">
     {% for o in orders %}
-      <tr class="{% if o.rejected %}rejected-row{% endif %} {% if o.status == 'new' and not o.rejected %}new-row{% endif %}">
-        <td>
-          <a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.title }}</a>
-          {% if o.descr %}<div class="muted small">{{ o.descr[:200] }}{% if o.descr|length > 200 %}…{% endif %}</div>{% endif %}
-          <div class="muted small">{{ o.source }} · {{ o.published }}</div>
-          {% if o.note %}<div class="small" style="color:var(--accent)">📝 {{ o.note }}</div>{% endif %}
-        </td>
-        <td style="white-space:nowrap">
-          <span class="fchip">{{ o.cat or "—" }}</span>
-          <span class="fchip" title="вложения">💰 {{ o.invest or "—" }}</span>
-          <span class="fchip" title="автоматизация">🤖 {{ o.auto or "—" }}</span>
-          {% if o.status == "new" and not o.rejected %}<span class="fchip" style="border-color:var(--green);color:var(--green)">новый</span>{% endif %}
-        </td>
-        <td>{{ o.budget or "—" }}</td>
-        <td class="muted small">{{ o.fetched_at }}</td>
-        <td>
-          {% if not o.rejected and o.status == "new" %}
-            <form method="post" action="{{ url_for('view_order', oid=o.id) }}" class="inline-form" style="margin:0">
-              <button type="submit" class="btn" title="Отметить прочитанным">👁</button>
-            </form>
-          {% endif %}
-          <button type="button" class="btn" title="Полки/заметка" onclick="var r=document.getElementById('oe{{ o.id }}'); r.style.display = r.style.display==='none'?'':'none'">✎</button>
-          {% if o.rejected %}
-            <form method="post" action="{{ url_for('restore_order', oid=o.id) }}" class="inline-form" style="margin:0">
-              <button type="submit" class="btn" title="Вернуть">↩</button>
-            </form>
-          {% else %}
-            <form method="post" action="{{ url_for('reject_order', oid=o.id) }}" class="inline-form" style="margin:0">
-              <button type="submit" class="btn danger-btn" title="Отклонить">✕</button>
-            </form>
-          {% endif %}
-        </td>
-      </tr>
-      <tr id="oe{{ o.id }}" style="display:none">
-        <td colspan="5">
-          <form method="post" action="{{ url_for('order_meta', oid=o.id) }}" class="inline-form" style="margin:0">
-            <select name="cat" style="width:160px">
-              <option value="">— ниша —</option>
-              {% for c0 in cats %}<option value="{{ c0 }}" {% if o.cat == c0 %}selected{% endif %}>{{ c0 }}</option>{% endfor %}
-              <option value="другое" {% if o.cat == 'другое' %}selected{% endif %}>другое</option>
-            </select>
-            <select name="invest" style="width:120px">
-              {% for v in invest_opts %}<option value="{{ v }}" {% if o.invest == v %}selected{% endif %}>влож: {{ v }}</option>{% endfor %}
-            </select>
-            <select name="auto" style="width:130px">
-              {% for a in auto_opts %}<option value="{{ a }}" {% if o.auto == a %}selected{% endif %}>авто: {{ a }}</option>{% endfor %}
-            </select>
-            <select name="status" style="width:130px">
-              <option value="new" {% if o.status == 'new' %}selected{% endif %}>новый</option>
-              <option value="viewed" {% if o.status == 'viewed' %}selected{% endif %}>прочитан</option>
-            </select>
-            <input name="note" value="{{ o.note }}" placeholder="заметка…" style="width:220px">
-            <button type="submit">OK</button>
-          </form>
-        </td>
-      </tr>
+    <article class="ocard panel {% if o.rejected %}rejected-row{% endif %} {% if o.status == 'new' and not o.rejected %}new-card{% endif %}">
+      <div class="ocard-top">
+        <span class="dot" style="background:{% if o.rejected %}var(--red){% elif o.status == 'new' %}var(--green){% else %}var(--muted){% endif %}"></span>
+        <span class="muted small">{{ o.source }}</span>
+        <span class="muted small">{{ o.published }}</span>
+        <span class="muted small" style="margin-left:auto">загружен {{ o.fetched_at }}</span>
+      </div>
+      <h3 class="ocard-title"><a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.title }}</a></h3>
+      {% if o.descr %}<p class="muted ocard-descr">{{ o.descr[:400] }}{% if o.descr|length > 400 %}…{% endif %}</p>{% endif %}
+      <div class="ocard-badges">
+        <span class="fchip">{{ o.cat or "—" }}</span>
+        <span class="fchip" title="вложения">💰 {{ o.invest or "—" }}</span>
+        <span class="fchip" title="автоматизация">🤖 {{ o.auto or "—" }}</span>
+        {% if o.budget %}<span class="fchip" style="border-color:var(--green);color:var(--green)">{{ o.budget }}</span>{% endif %}
+        {% if o.status == 'new' and not o.rejected %}<span class="fchip" style="border-color:var(--green);color:var(--green)">новый</span>{% endif %}
+        {% if o.note %}<span class="fchip" title="заметка">📝 {{ o.note }}</span>{% endif %}
+      </div>
+      <div class="ocard-actions">
+        {% if not o.rejected and o.status == 'new' %}
+          <form method="post" action="{{ url_for('view_order', oid=o.id) }}" class="inline-form" style="margin:0"><button type="submit" class="btn ghost" title="Прочитан">👁</button></form>
+        {% endif %}
+        <button type="button" class="btn ghost" title="Полки/заметка" onclick="var r=document.getElementById('oe{{ o.id }}'); r.style.display = r.style.display==='none'?'block':'none'">✎</button>
+        {% if o.rejected %}
+          <form method="post" action="{{ url_for('restore_order', oid=o.id) }}" class="inline-form" style="margin:0"><button type="submit" class="btn ghost" title="Вернуть">↩</button></form>
+        {% else %}
+          <form method="post" action="{{ url_for('reject_order', oid=o.id) }}" class="inline-form" style="margin:0"><button type="submit" class="btn danger-btn" title="Отклонить">✕</button></form>
+        {% endif %}
+      </div>
+      <div id="oe{{ o.id }}" class="ocard-edit" style="display:none">
+        <form method="post" action="{{ url_for('order_meta', oid=o.id) }}" class="inline-form" style="margin:0">
+          <select name="cat" style="width:170px">
+            <option value="">— ниша —</option>
+            {% for v in cat_counts %}<option value="{{ v }}" {% if o.cat == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+            <option value="другое" {% if o.cat == 'другое' %}selected{% endif %}>другое</option>
+          </select>
+          <select name="invest" style="width:120px">
+            {% for v in invest_opts %}<option value="{{ v }}" {% if o.invest == v %}selected{% endif %}>влож: {{ v }}</option>{% endfor %}
+          </select>
+          <select name="auto" style="width:130px">
+            {% for v in auto_opts %}<option value="{{ v }}" {% if o.auto == v %}selected{% endif %}>авто: {{ v }}</option>{% endfor %}
+          </select>
+          <select name="status" style="width:130px">
+            <option value="new" {% if o.status == 'new' %}selected{% endif %}>новый</option>
+            <option value="viewed" {% if o.status == 'viewed' %}selected{% endif %}>прочитан</option>
+          </select>
+          <input name="note" value="{{ o.note }}" placeholder="заметка…" style="width:200px">
+          <button type="submit">OK</button>
+        </form>
+      </div>
+    </article>
     {% else %}
-      <tr><td colspan="5" class="muted">Заказов пока нет — нажмите «⟳ Обновить заказы».</td></tr>
+      <div class="panel muted">Заказов нет по фильтру — нажмите «⟳ Обновить заказы» или сбросьте фильтры.</div>
     {% endfor %}
-    </tbody>
-  </table>
-</section>
+  </div>
+</div>
+</form>
 {% endblock %}
