@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="220" viewBox="0 0 720 220" font-family="Arial, sans-serif">
+  <rect width="720" height="220" fill="#141a26"/>
+  <defs>
+    <marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#7aa2f7"/>
+    </marker>
+  </defs>
+  <g font-size="13" fill="#d8dee9" text-anchor="middle">
+    <rect x="20" y="80" width="120" height="60" rx="10" fill="#1b2334" stroke="#7aa2f7"/>
+    <text x="80" y="105">Поставщик</text><text x="80" y="125" fill="#8b95ab">закупка партии</text>
+    <line x1="140" y1="110" x2="185" y2="110" stroke="#7aa2f7" stroke-width="2" marker-end="url(#arr)"/>
+    <rect x="190" y="80" width="120" height="60" rx="10" fill="#1b2334" stroke="#7aa2f7"/>
+    <text x="250" y="105">Склад WB (FBO)</text><text x="250" y="125" fill="#8b95ab">приём и хранение</text>
+    <line x1="310" y1="110" x2="355" y2="110" stroke="#7aa2f7" stroke-width="2" marker-end="url(#arr)"/>
+    <rect x="360" y="80" width="120" height="60" rx="10" fill="#1b2334" stroke="#7bc98f"/>
+    <text x="420" y="105">Клиент</text><text x="420" y="125" fill="#8b95ab">заказ и оплата</text>
+    <line x1="480" y1="110" x2="525" y2="110" stroke="#7bc98f" stroke-width="2" marker-end="url(#arr)"/>
+    <rect x="530" y="80" width="170" height="60" rx="10" fill="#1b2334" stroke="#e0b25e"/>
+    <text x="615" y="105">Выплата продавцу</text><text x="615" y="125" fill="#8b95ab">минус комиссии WB</text>
+  </g>
+  <text x="360" y="40" fill="#8b95ab" font-size="14" text-anchor="middle">Схема работы на Wildberries по модели FBO</text>
+  <text x="360" y="190" fill="#8b95ab" font-size="12" text-anchor="middle">Маржа = розница − закупка − логистика − комиссия WB (5–25%) − реклама</text>
+</svg>
