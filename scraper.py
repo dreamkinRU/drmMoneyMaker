@@ -1,4 +1,7 @@
+import json
 import re
+import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -239,3 +242,135 @@ def set_kv(k, v):
     conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES(?, ?)", (k, v))
     conn.commit()
     conn.close()
+
+
+HH_API = "https://api.hh.ru"
+HH_CUR = {"RUR": "\u20bd", "USD": "$", "EUR": "\u20ac", "KZT": "\u20b8", "BYN": "Br", "UAH": "\u20b4"}
+HH_FALLBACK_AREAS = [["113", "\u0412\u0441\u044f \u0420\u043e\u0441\u0441\u0438\u044f"], ["1", "\u041c\u043e\u0441\u043a\u0432\u0430"], ["2", "\u0421\u0430\u043d\u043a\u0442-\u041f\u0435\u0442\u0435\u0440\u0431\u0443\u0440\u0433"]]
+
+
+def hh_get(path, params=None):
+    url = HH_API + "/" + path
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def _flatten_areas(nodes, depth=0, out=None):
+    if out is None:
+        out = []
+    for n in nodes:
+        out.append([str(n.get("id", "")), ("\u2014 " * depth) + (n.get("name") or "")])
+        if depth < 1:
+            _flatten_areas(n.get("areas") or [], depth + 1, out)
+    return out
+
+
+def hh_dicts(max_age=86400):
+    conn = db.get_db()
+    kv = {r["k"]: r["v"] for r in conn.execute(
+        "SELECT k, v FROM kv WHERE k IN ('hh_areas', 'hh_industries', 'hh_dicts_ts')").fetchall()}
+    conn.close()
+    try:
+        ts = float(kv.get("hh_dicts_ts", "0"))
+    except ValueError:
+        ts = 0.0
+    areas = industries = None
+    if time.time() - ts < max_age:
+        try:
+            areas = json.loads(kv.get("hh_areas") or "null")
+            industries = json.loads(kv.get("hh_industries") or "null")
+        except ValueError:
+            areas = industries = None
+    if areas is None or industries is None:
+        try:
+            areas = _flatten_areas(hh_get("areas"))
+        except Exception:
+            try:
+                areas = json.loads(kv.get("hh_areas") or "null") or HH_FALLBACK_AREAS
+            except ValueError:
+                areas = HH_FALLBACK_AREAS
+        try:
+            industries = [[str(i.get("id", "")), i.get("name") or ""] for i in hh_get("industries")]
+        except Exception:
+            try:
+                industries = json.loads(kv.get("hh_industries") or "null") or []
+            except ValueError:
+                industries = []
+        conn = db.get_db()
+        conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('hh_areas', ?)", (json.dumps(areas),))
+        conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('hh_industries', ?)", (json.dumps(industries),))
+        conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('hh_dicts_ts', ?)", (str(time.time()),))
+        conn.commit()
+        conn.close()
+    return areas, industries
+
+
+def hh_salary_str(salary):
+    if not salary:
+        return ""
+    cur = HH_CUR.get(salary.get("currency") or "", salary.get("currency") or "")
+
+    def fmt(v):
+        return "{:,.0f}".format(v).replace(",", " ") if v else ""
+    frm, to = salary.get("from"), salary.get("to")
+    if frm and to:
+        s = "%s \u2013 %s" % (fmt(frm), fmt(to))
+    elif frm:
+        s = "\u043e\u0442 %s" % fmt(frm)
+    elif to:
+        s = "\u0434\u043e %s" % fmt(to)
+    else:
+        return ""
+    return (s + " " + cur).strip()
+
+
+def hh_item_to_order(it):
+    sn = it.get("snippet") or {}
+    descr = " \u00b7 ".join(x for x in [_strip_tags(sn.get("requirement") or ""),
+                                       _strip_tags(sn.get("responsibility") or "")] if x)
+    emp = (it.get("employer") or {}).get("name") or ""
+    area = (it.get("area") or {}).get("name") or ""
+    head = " \u00b7 ".join(x for x in [emp, area] if x)
+    if head:
+        descr = head + ("\n" + descr if descr else "")
+    return {
+        "ext_id": str(it.get("id", "")),
+        "title": (it.get("name") or "")[:300],
+        "url": (it.get("alternate_url") or "")[:500],
+        "budget": hh_salary_str(it.get("salary"))[:120],
+        "descr": descr[:1500],
+        "published": (it.get("published_at") or "")[:40],
+    }
+
+
+def fetch_hh_vacancies(text="", area="", industry="", per_page=100, max_pages=20, pause=0.15):
+    params = {"per_page": per_page, "order_by": "published_at"}
+    if text:
+        params["text"] = text
+    if area:
+        params["area"] = area
+    if industry:
+        params["industry"] = industry
+    out = []
+    seen = set()
+    page = 0
+    pages = 1
+    while page < pages and page < max_pages:
+        params["page"] = page
+        data = hh_get("vacancies", params)
+        items = data.get("items") or []
+        if not items:
+            break
+        pages = int(data.get("pages") or 1)
+        for it in items:
+            o = hh_item_to_order(it)
+            if o["ext_id"] and o["ext_id"] not in seen:
+                seen.add(o["ext_id"])
+                out.append(o)
+        page += 1
+        if page < pages and page < max_pages and pause:
+            time.sleep(pause)
+    return out

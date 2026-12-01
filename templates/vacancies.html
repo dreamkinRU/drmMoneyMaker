@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Вакансии{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="src-head">
+    <div>
+      <h1 style="margin:0">Вакансии hh.ru <span class="muted small">({{ n_hh }} загружено в <a href="{{ url_for('orders_page') }}?src=hh.ru">Заказах</a>)</span></h1>
+      <p class="muted small" style="margin:4px 0 0">
+        Публичный API hh.ru: загружает <b>все страницы выдачи</b> (по 100 на страницу, а не 20 за раз).
+        Фильтры применяются при загрузке: регион (area) и сфера деятельности (industry).
+      </p>
+      {% if meta.get('vac_last_msg') %}<p style="color:var(--green);margin:4px 0 0">{{ meta.get('vac_last_msg') }}</p>{% endif %}
+      {% if meta.get('vac_last_error') %}<p style="color:var(--red);margin:4px 0 0">Ошибка загрузки: {{ meta.get('vac_last_error') }}</p>{% endif %}
+    </div>
+  </div>
+
+  <form class="inline-form src-filters" method="post" action="{{ url_for('vacancies_load') }}" style="margin-top:12px">
+    <input name="text" value="{{ text }}" placeholder="Поиск: например, python-разработчик…" style="width:280px">
+    <select name="area" style="max-width:260px">
+      <option value="">все регионы</option>
+      {% for aid, aname in areas %}<option value="{{ aid }}" {% if area == aid %}selected{% endif %}>{{ aname }}</option>{% endfor %}
+    </select>
+    <select name="industry" style="max-width:260px">
+      <option value="">все сферы</option>
+      {% for iid, iname in industries %}<option value="{{ iid }}" {% if industry == iid %}selected{% endif %}>{{ iname }}</option>{% endfor %}
+    </select>
+    <button type="submit">⭳ Загрузить все вакансии</button>
+    {% if text or area or industry %}<a class="txt-btn" href="{{ url_for('vacancies_page') }}">Сброс ✕</a>{% endif %}
+  </form>
+</section>
+{% endblock %}
