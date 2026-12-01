@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Импорт идей{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Импорт идей из JSON</h1>
+  <p class="muted">
+    Вставьте JSON или загрузите файл. Форматы: один объект идеи (как файлы в <code>seed/ideas/</code>),
+    массив таких объектов, или полный экспорт (<code>/export</code> — объект с ключом <code>ideas</code>).
+    Дубликаты по названию (без учёта регистра) пропускаются.
+  </p>
+  <form method="post" enctype="multipart/form-data" class="stack-form wide">
+    <textarea name="payload" rows="10" placeholder='{"title": "Новая идея", "type": "side", ...}'></textarea>
+    <div class="frow">
+      <input type="file" name="file" accept=".json,application/json">
+      <label class="chip"><input type="checkbox" name="skip_dupes" value="on" checked> пропускать дубликаты по названию</label>
+      <button type="submit">Импортировать</button>
+    </div>
+  </form>
+  {% if result %}
+  <div class="panel" style="margin-top:14px">
+    <h2>Результат</h2>
+    <p>Импортировано: <b>{{ result.imported }}</b> · пропущено дубликатов: <b>{{ result.skipped }}</b> · ошибок: <b>{{ result.errors|length }}</b></p>
+    {% if result.errors %}<ul class="risks">{% for e in result.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    <p><a href="{{ url_for('index') }}">→ к списку идей</a></p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

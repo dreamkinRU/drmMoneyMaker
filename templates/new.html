@@ -15,6 +15,9 @@
       <select name="investment">
         {% for k, v in invest.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
       </select>
+      <select name="automation">
+        {% for k, v in automation.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+      </select>
     </div>
     <input name="investment_note" placeholder="Что именно вкладываем (инструменты, реклама, закупка)…">
     <input name="income_forecast" placeholder="Прогноз дохода (например: 30–80 тыс ₽/мес)">

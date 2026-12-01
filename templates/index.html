@@ -24,6 +24,10 @@
         <option value="">Вложения: все</option>
         {% for k, v in invest.items() %}<option value="{{ k }}" {% if f_inv == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
       </select>
+      <select name="automation">
+        <option value="">Автоматизация: все</option>
+        {% for k, v in automation.items() %}<option value="{{ k }}" {% if f_auto == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
       <select name="label">
         <option value="">Метка: все</option>
         <option value="archived" {% if f_label == 'archived' %}selected{% endif %}>Только в архиве</option>
@@ -62,6 +66,7 @@
       <span class="badge">{{ types.get(idea.type, idea.type) }}</span>
       {% if idea.category %}<span class="badge">{{ idea.category }}</span>{% endif %}
       <span class="badge invest">{{ invest.get(idea.investment, idea.investment) }}</span>
+      <span class="badge auto">{{ automation.get(idea.automation, idea.automation) }}</span>
       {% for l in labels %}<span class="badge" style="border-color:{{ l.color }};color:{{ l.color }}">{{ l.name }}</span>{% endfor %}
       {% for t in tags %}<span class="badge tag" style="border-color:{{ t.color }}66;color:{{ t.color }}">#{{ t.name }}</span>{% endfor %}
     </div>

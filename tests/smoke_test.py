@@ -1,29 +1,57 @@
 import json
+import math
 import os
+import re
+import sqlite3
 import sys
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import app as A
+import db
+
+
+def q1(sql, params=()):
+    conn = db.get_db()
+    v = conn.execute(sql, params).fetchone()[0]
+    conn.close()
+    return v
+
+
+TOTAL = q1("SELECT COUNT(*) FROM ideas")
+PAGES = max(1, math.ceil(TOTAL / 24))
 
 c = A.app.test_client()
 
 r = c.get("/")
-assert r.status_code == 200 and "Найдено: 30 · страница 1 из 2" in r.get_data(as_text=True), "index"
+assert r.status_code == 200 and f"Найдено: {TOTAL} · страница 1 из {PAGES}" in r.get_data(as_text=True), "index"
 
+fl_none = q1("SELECT COUNT(*) FROM ideas WHERE type='freelance' AND investment='none'")
 r = c.get("/?type=freelance&invest=none")
-html = r.get_data(as_text=True)
-assert r.status_code == 200 and "Найдено: 6 · страница 1 из 1" in html, "type+invest filter"
+assert r.status_code == 200 and f"Найдено: {fl_none} ·" in r.get_data(as_text=True), "type+invest filter"
 
-r = c.get("/?q=" + urllib.parse.quote("копирайтинг"))
-assert "Найдено: 1 · страница 1 из 1" in r.get_data(as_text=True), "search title"
+q = "копирайтинг"
+exp = q1("""SELECT COUNT(*) FROM ideas i WHERE (ulower(i.title) LIKE ? OR ulower(i.summary) LIKE ?
+             OR ulower(i.investment_note) LIKE ?) OR EXISTS (SELECT 1 FROM steps s WHERE s.idea_id = i.id
+             AND (ulower(s.title) LIKE ? OR ulower(s.content) LIKE ?))""",
+          tuple([f"%{q}%"] * 5))
+r = c.get("/?q=" + urllib.parse.quote(q))
+assert f"Найдено: {exp} ·" in r.get_data(as_text=True), "search"
 
-r = c.get("/?q=" + urllib.parse.quote("пиксель"))
-assert r.status_code == 200 and "Найдено: 1 · страница 1 из 1" in r.get_data(as_text=True), "search inside steps"
+q2 = "пиксель"
+exp2 = q1("""SELECT COUNT(*) FROM ideas i WHERE EXISTS (SELECT 1 FROM steps s WHERE s.idea_id = i.id
+             AND (ulower(s.title) LIKE ? OR ulower(s.content) LIKE ?))""", (f"%{q2}%", f"%{q2}%"))
+r = c.get("/?q=" + urllib.parse.quote(q2))
+assert f"Найдено: {exp2} ·" in r.get_data(as_text=True) and exp2 >= 1, "search inside steps"
 
 r = c.get("/?page=2")
-assert r.status_code == 200 and "страница 2 из" in r.get_data(as_text=True), "pagination"
+assert r.status_code == 200 and f"страница 2 из {PAGES}" in r.get_data(as_text=True), "pagination"
+
+exp_auto = q1("SELECT COUNT(*) FROM ideas WHERE automation='auto'")
+r = c.get("/?automation=auto")
+m = re.search("Найдено: (\\d+)", r.get_data(as_text=True))
+assert r.status_code == 200 and m and int(m.group(1)) == exp_auto, "automation filter"
 
 r = c.get("/idea/1")
 assert r.status_code == 200 and 'class="step"' in r.get_data(as_text=True), "idea page"
@@ -31,27 +59,27 @@ assert r.status_code == 200 and 'class="step"' in r.get_data(as_text=True), "ide
 # edit idea
 r = c.post("/idea/1/edit", data={
     "title": "Копирайтинг для малого бизнеса (ред.)", "summary": "s", "type": "freelance",
-    "category": "Тексты", "investment": "none", "investment_note": "", "income_forecast": "",
-    "time_to_money": "", "risks": "риск1\nриск2"})
+    "category": "Тексты", "investment": "none", "automation": "semi", "investment_note": "",
+    "income_forecast": "", "time_to_money": "", "risks": "риск1\nриск2"})
 assert r.status_code == 302, "edit"
 r = c.get("/idea/1")
 html = r.get_data(as_text=True)
-assert "(ред.)" in html and "риск1" in html and "риск2" in html, "edit applied"
+assert "(ред.)" in html and "риск1" in html and "риск2" in html and "Полуавтомат" in html, "edit applied + automation badge"
 c.post("/idea/1/edit", data={
-    "title": "Копирайтинг для малого бизнеса", "summary": "Писать тексты для сайтов, карточек товаров, рассылок и соцсетей. Старт с нуля, нужен только ноутбук и время.",
-    "type": "freelance", "category": "Тексты", "investment": "none",
-    "investment_note": "Только время; можно начать с телефона", "income_forecast": "15 000 – 60 000 ₽/мес при 2–3 постоянных заказчиках",
-    "time_to_money": "2–6 недель", "risks": "Сильный демпинг на биржах на старте\nДолгая раскачка без портфолио\nНедобросовестные заказчики — берите предоплату 50%"})
+    "title": "Копирайтинг для малого бизнеса",
+    "summary": "Писать тексты для сайтов, карточек товаров, рассылок и соцсетей. Старт с нуля, нужен только ноутбук и время.",
+    "type": "freelance", "category": "Тексты", "investment": "none", "automation": "manual",
+    "investment_note": "Только время; можно начать с телефона",
+    "income_forecast": "15 000 – 60 000 ₽/мес при 2–3 постоянных заказчиках",
+    "time_to_money": "2–6 недель",
+    "risks": "Сильный демпинг на биржах на старте\nДолгая раскачка без портфолио\nНедобросовестные заказчики — берите предоплату 50%"})
 
 # step add / move / delete
 r = c.post("/idea/1/step", data={"title": "временный шаг", "content": "x"})
 assert r.status_code == 302
 r = c.get("/idea/1")
 assert "временный шаг" in r.get_data(as_text=True), "step added"
-import sqlite3
-conn = sqlite3.connect(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "app.db"))
-sid = conn.execute("SELECT id FROM steps WHERE title='временный шаг'").fetchone()[0]
-conn.close()
+sid = q1("SELECT id FROM steps WHERE title='временный шаг'")
 r = c.post(f"/step/{sid}/move", data={"dir": "up"})
 assert r.status_code == 302, "move step"
 r = c.post(f"/step/{sid}/delete")
@@ -63,13 +91,13 @@ assert "временный шаг" not in r.get_data(as_text=True), "step delete
 r = c.post("/idea/2/archive")
 assert r.status_code == 302
 r = c.get("/")
-assert "Найдено: 29 · страница 1 из 2" in r.get_data(as_text=True), "archive hides"
+assert f"Найдено: {TOTAL - 1} ·" in r.get_data(as_text=True), "archive hides"
 r = c.get("/?label=archived")
-assert "Найдено: 1 · страница 1 из 1" in r.get_data(as_text=True), "archived filter"
+assert "Найдено: 1 ·" in r.get_data(as_text=True), "archived filter"
 r = c.post("/idea/2/archive")
 assert r.status_code == 302
 r = c.get("/")
-assert "Найдено: 30 · страница 1 из 2" in r.get_data(as_text=True), "unarchive"
+assert f"Найдено: {TOTAL} ·" in r.get_data(as_text=True), "unarchive"
 
 # label with comment
 r = c.post("/idea/1/label", data={"label_id": "1", "comment": "ci smoke"})
@@ -77,11 +105,10 @@ assert r.status_code == 302
 r = c.get("/idea/1")
 assert "ci smoke" in r.get_data(as_text=True), "label comment"
 
-# tags / labels pages
-r = c.get("/tags")
-assert r.status_code == 200 and "Теги" in r.get_data(as_text=True), "tags page"
-r = c.get("/labels")
-assert r.status_code == 200 and "Метки" in r.get_data(as_text=True), "labels page"
+# tags / labels / gallery pages
+for path, word in [("/tags", "Теги"), ("/labels", "Метки"), ("/gallery", "Галерея")]:
+    r = c.get(path)
+    assert r.status_code == 200 and word in r.get_data(as_text=True), path
 r = c.post("/labels/create", data={"name": "ci-метка", "color": "#123456"})
 assert r.status_code == 302
 r = c.get("/labels")
@@ -91,9 +118,46 @@ assert "ci-метка" in r.get_data(as_text=True), "label created"
 r = c.get("/export")
 assert r.status_code == 200
 data = json.loads(r.get_data(as_text=True))
-assert len(data["ideas"]) == 30 and len(data["steps"]) > 200, "export"
+assert len(data["ideas"]) == TOTAL and len(data["steps"]) > 200, "export"
+assert "idea_versions" in data and "automation" in data["ideas"][0], "export fields"
+
+# versions: edit creates a snapshot
+n0 = q1("SELECT COUNT(*) FROM idea_versions WHERE idea_id = 1")
+c.post("/idea/1/edit", data={
+    "title": "Копирайтинг для малого бизнеса", "summary": "s2", "type": "freelance",
+    "category": "Тексты", "investment": "none", "automation": "manual",
+    "investment_note": "", "income_forecast": "", "time_to_money": "", "risks": ""})
+n1 = q1("SELECT COUNT(*) FROM idea_versions WHERE idea_id = 1")
+assert n1 == n0 + 1, "version snapshot on edit"
+r = c.get("/idea/1")
+assert "История изменений" in r.get_data(as_text=True), "versions block"
+c.post("/idea/1/edit", data={
+    "title": "Копирайтинг для малого бизнеса",
+    "summary": "Писать тексты для сайтов, карточек товаров, рассылок и соцсетей. Старт с нуля, нужен только ноутбук и время.",
+    "type": "freelance", "category": "Тексты", "investment": "none", "automation": "manual",
+    "investment_note": "Только время; можно начать с телефона",
+    "income_forecast": "15 000 – 60 000 ₽/мес при 2–3 постоянных заказчиках",
+    "time_to_money": "2–6 недель", "risks": "x"})
+
+# import: 1 new + 1 duplicate by title
+payload = json.dumps([
+    {"title": "CI импорт тест", "summary": "s", "type": "side", "category": "Тест",
+     "investment": "none", "automation": "semi", "steps": [{"title": "шаг", "content": "c"}],
+     "tags": ["ci-import"]},
+    {"title": "Копирайтинг для малого бизнеса", "summary": "dupe"},
+])
+r = c.post("/import", data={"payload": payload, "skip_dupes": "on"})
+html = r.get_data(as_text=True)
+assert r.status_code == 200 and "Импортировано: <b>1</b>" in html and "пропущено дубликатов: <b>1</b>" in html, "import dedup"
+r = c.get("/")
+assert f"Найдено: {TOTAL + 1} ·" in r.get_data(as_text=True), "count after import"
+new_id = q1("SELECT id FROM ideas WHERE title = 'CI импорт тест'")
+r = c.post(f"/idea/{new_id}/delete")
+assert r.status_code == 302
+r = c.get("/")
+assert f"Найдено: {TOTAL} ·" in r.get_data(as_text=True), "count after cleanup"
 
 r = c.get("/idea/999")
 assert r.status_code == 404, "404"
 
-print("smoke OK")
+print("smoke OK, total ideas:", TOTAL)
