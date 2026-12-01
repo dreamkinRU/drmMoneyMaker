@@ -5,14 +5,17 @@ import xml.etree.ElementTree as ET
 import db
 
 SOURCES = [
-    ("Habr Freelance", "https://freelance.habr.com/tasks/rss"),
-    ("freelansim.ru (зеркало Habr Freelance)", "https://freelansim.ru/rss/tasks"),
+    ("Habr Freelance RSS", "https://freelance.habr.com/tasks/rss", "rss", "https://freelance.habr.com"),
+    ("freelansim.ru RSS", "https://freelansim.ru/rss/tasks", "rss", "https://freelansim.ru"),
+    ("Habr Freelance лента", "https://freelance.habr.com/tasks", "html", "https://freelance.habr.com"),
+    ("freelansim.ru лента", "https://freelansim.ru/tasks", "html", "https://freelansim.ru"),
 ]
 
 UA = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                   "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Accept": "application/rss+xml, application/xml, text/xml, */*",
+    "Accept": "text/html, application/rss+xml, application/xml, */*",
+    "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8",
 }
 
 
@@ -49,19 +52,50 @@ def parse_rss(data, limit=50):
     return out
 
 
+TASK_LINK_RE = re.compile(r'<a[^>]+href="(/tasks/\d+)"[^>]*>(.*?)</a>', re.S | re.I)
+
+
+def parse_tasks_html(html, base, limit=50):
+    out = []
+    seen = set()
+    for m in TASK_LINK_RE.finditer(html):
+        path, inner = m.group(1), m.group(2)
+        if path in seen:
+            continue
+        seen.add(path)
+        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
+        if not title:
+            continue
+        url = base + path if path.startswith("/") else path
+        out.append({
+            "ext_id": re.sub(r"\D", "", path)[-40:],
+            "title": title[:300],
+            "url": url[:500],
+            "budget": "",
+            "descr": "",
+            "published": "",
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
 def fetch_orders(limit=50):
     errors = []
-    for name, url in SOURCES:
+    for name, url, kind, base in SOURCES:
         try:
             req = urllib.request.Request(url, headers=UA)
-            with urllib.request.urlopen(req, timeout=20) as r:
+            with urllib.request.urlopen(req, timeout=25) as r:
                 data = r.read()
-            orders = parse_rss(data, limit)
+            if kind == "rss":
+                orders = parse_rss(data, limit)
+            else:
+                orders = parse_tasks_html(data.decode("utf-8", "replace"), base, limit)
             if orders:
                 return name, orders
-            errors.append("%s: пустая лента" % name)
+            errors.append("%s: пусто" % name)
         except Exception as e:
-            errors.append("%s: %s" % (name, str(e)[:120]))
+            errors.append("%s: %s" % (name, str(e)[:100]))
     raise RuntimeError("; ".join(errors))
 
 
