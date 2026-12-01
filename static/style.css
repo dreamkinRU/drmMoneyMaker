@@ -45,7 +45,8 @@ a:hover { text-decoration: underline; }
 }
 .brand { font-weight: 800; font-size: 21px; color: var(--text); justify-self: start; letter-spacing: .01em; }
 .brand:hover { text-decoration: none; color: var(--text); }
-.brand .inv, .brand .bang { color: var(--green); }
+.brand .flip { display: inline-block; transform: rotate(180deg); color: var(--green); }
+.brand .bang { color: var(--green); }
 
 .hsearch {
   display: flex; align-items: center; gap: 8px;
@@ -80,17 +81,20 @@ a:hover { text-decoration: underline; }
 }
 .txt-btn:hover { color: var(--text); border-color: var(--accent); }
 
-details.dd { position: relative; }
-details.dd summary::-webkit-details-marker { display: none; }
+.dd { position: relative; }
 .dd-menu {
+  display: none;
   position: absolute; right: 0; top: calc(100% + 8px);
   min-width: 210px;
   background: var(--panel-2);
   border: 1px solid var(--border); border-radius: 10px;
   padding: 6px; z-index: 60;
   box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
-  display: flex; flex-direction: column;
+  flex-direction: column;
 }
+.dd:hover .dd-menu, .dd:focus-within .dd-menu { display: flex; }
+.tags-menu { min-width: 250px; max-height: 330px; overflow: auto; left: 0; right: auto; }
+.tags-menu .chip { margin: 2px; }
 .dd-menu a {
   padding: 7px 10px; border-radius: 7px; color: var(--text);
   font-size: 13.5px; display: flex; align-items: center; gap: 8px;
@@ -98,7 +102,8 @@ details.dd summary::-webkit-details-marker { display: none; }
 .dd-menu a:hover { background: var(--accent-soft); text-decoration: none; color: var(--accent); }
 .dd-sep { height: 1px; background: var(--border); margin: 6px 4px; }
 
-.chips-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.filterbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.fsep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; flex: none; }
 .fchip {
   display: inline-flex; align-items: center; gap: 7px;
   padding: 5px 11px; border-radius: 999px;
@@ -115,6 +120,34 @@ details.dd summary::-webkit-details-marker { display: none; }
 .tagpick { max-height: 180px; overflow: auto; padding: 4px; border: 1px solid var(--border); border-radius: 8px; }
 .editlinks a { font-size: 12.5px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); }
 .editlinks a:hover { color: var(--accent); border-color: var(--accent); text-decoration: none; }
+
+/* модалка «Метки и сортировка» */
+.modal { position: fixed; inset: 0; background: rgba(5, 8, 13, .72); display: none; align-items: center; justify-content: center; z-index: 100; }
+.modal.open { display: flex; }
+.modal-panel {
+  width: 400px; max-width: 92vw; max-height: 82vh; overflow: auto;
+  background: var(--panel-2);
+  border: 1px solid var(--border); border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .55);
+}
+.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 15px; }
+.modal-close { border: none; background: transparent; color: var(--muted); font-size: 15px; cursor: pointer; padding: 4px 8px; border-radius: 8px; }
+.modal-close:hover { color: var(--text); background: var(--panel); }
+.sort-icons { display: flex; gap: 8px; }
+.sicon {
+  width: 40px; height: 40px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: 10px;
+  color: var(--muted); background: var(--panel);
+  font-weight: 700; font-size: 13px;
+}
+.sicon:hover { color: var(--text); border-color: var(--accent); text-decoration: none; }
+.sicon.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.sicon svg { width: 19px; height: 19px; }
+.mitem { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px; color: var(--text); font-size: 14px; }
+.mitem:hover { background: var(--accent-soft); text-decoration: none; color: var(--accent); }
+.mitem.on { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 
 .container { max-width: 1180px; margin: 0 auto; padding: 24px; }
 .footer { text-align: center; color: var(--muted); font-size: 12px; padding: 24px; border-top: 1px solid var(--border); margin-top: 32px; }

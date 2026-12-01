@@ -1,78 +1,55 @@
 {% extends "base.html" %}
 {% block content %}
 {% set any_filter = q or f_type or f_cat or f_inv or f_auto or f_label or show_arch or tag_ids or sort != 'new' %}
-<div class="chips-row">
+{% if f_label == 'archived' %}{% set lbl_name = 'В архиве' %}{% elif f_label %}{% set ln = nav_labels|selectattr('id', 'equalto', f_label|int)|first %}{% set lbl_name = ln.name if ln else 'Метка' %}{% else %}{% set lbl_name = 'все' %}{% endif %}
+<form method="get" action="{{ url_for('index') }}" class="filterbar">
+  <input type="hidden" name="q" value="{{ q }}">
   {% if q %}<a class="fchip" href="{{ chip_url_without('q') }}" title="Убрать поиск">«{{ q }}» ✕</a>{% endif %}
   {% if f_type %}<a class="fchip" href="{{ chip_url_without('type') }}">{{ types.get(f_type, f_type) }} ✕</a>{% endif %}
   {% if f_cat %}<a class="fchip" href="{{ chip_url_without('category') }}">{{ f_cat }} ✕</a>{% endif %}
   {% if f_inv %}<a class="fchip" href="{{ chip_url_without('invest') }}">{{ invest.get(f_inv, f_inv) }} ✕</a>{% endif %}
   {% if f_auto %}<a class="fchip" href="{{ chip_url_without('automation') }}">{{ automation.get(f_auto, f_auto) }} ✕</a>{% endif %}
   {% if f_label == 'archived' %}<a class="fchip" href="{{ chip_url_without('label') }}">В архиве ✕</a>
-  {% elif f_label %}{% set ln = nav_labels|selectattr('id', 'equalto', f_label|int)|first %}<a class="fchip" href="{{ chip_url_without('label') }}">{{ ln.name if ln else 'Метка' }} ✕</a>{% endif %}
+  {% elif f_label %}<a class="fchip" href="{{ chip_url_without('label') }}">{{ lbl_name }} ✕</a>{% endif %}
   {% for tid in tag_ids %}{% set tn = tags_all|selectattr('id', 'equalto', tid)|first %}<a class="fchip" href="{{ chip_url_without('tag', tid|string) }}">#{{ tn.name if tn else tid }} ✕</a>{% endfor %}
   {% if show_arch %}<a class="fchip" href="{{ chip_url_without('show_archived') }}">Архивные ✕</a>{% endif %}
   {% if sort != 'new' %}<a class="fchip" href="{{ chip_url_without('sort') }}">Сортировка ✕</a>{% endif %}
-  <form method="get" action="{{ url_for('index') }}" class="filters-form">
-    <input type="hidden" name="q" value="{{ q }}">
-    <details class="dd" id="filters" {% if any_filter %}open{% endif %}>
-      <summary class="txt-btn">Фильтры ▾</summary>
-      <div class="dd-menu filters-menu">
-        <div class="frow">
-          <select name="type">
-            <option value="">Тип: все</option>
-            {% for k, v in types.items() %}<option value="{{ k }}" {% if f_type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
-          </select>
-          <select name="category">
-            <option value="">Категория: все</option>
-            {% for c in categories %}<option {% if f_cat == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
-          </select>
-          <select name="invest">
-            <option value="">Вложения: все</option>
-            {% for k, v in invest.items() %}<option value="{{ k }}" {% if f_inv == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
-          </select>
-          <select name="automation">
-            <option value="">Авто: все</option>
-            {% for k, v in automation.items() %}<option value="{{ k }}" {% if f_auto == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
-          </select>
-          <select name="label">
-            <option value="">Метка: все</option>
-            <option value="archived" {% if f_label == 'archived' %}selected{% endif %}>Только в архиве</option>
-            {% for l in labels_all %}<option value="{{ l.id }}" {% if f_label == l.id|string %}selected{% endif %}>{{ l.name }}</option>{% endfor %}
-          </select>
-          <select name="sort">
-            <option value="new" {% if sort == 'new' %}selected{% endif %}>Сначала новые</option>
-            <option value="old" {% if sort == 'old' %}selected{% endif %}>Сначала старые</option>
-            <option value="title" {% if sort == 'title' %}selected{% endif %}>По названию</option>
-            <option value="invest" {% if sort == 'invest' %}selected{% endif %}>По вложениям</option>
-          </select>
-          <button type="submit">Найти</button>
-        </div>
-        <div class="frow wrap tagpick">
-          <span class="muted">Теги:</span>
-          {% for t in tags_all %}
-          <label class="chip"><input type="checkbox" name="tag" value="{{ t.id }}" {% if t.id in tag_ids %}checked{% endif %}><span class="dot" style="background:{{ t.color }}"></span>{{ t.name }}</label>
-          {% else %}
-          <span class="muted">пока нет тегов</span>
-          {% endfor %}
-        </div>
-        <div class="frow">
-          <label class="chip"><input type="checkbox" name="show_archived" value="1" {% if show_arch %}checked{% endif %}> Показать архивные</label>
-          <span class="muted">Всего идей: {{ stats.total }} · <a href="{{ url_for('index', label='archived') }}">в архиве: {{ stats.archived }}</a></span>
-        </div>
-        <div class="frow editlinks">
-          <a href="{{ url_for('labels_page') }}">✎ Редактировать метки</a>
-          <a href="{{ url_for('tags_page') }}">✎ Редактировать теги</a>
-          <a href="{{ url_for('gallery') }}">Галерея</a>
-        </div>
-      </div>
-    </details>
-  </form>
+  <span class="fsep"></span>
+  <select name="type" onchange="this.form.submit()">
+    <option value="">Тип: все</option>
+    {% for k, v in types.items() %}<option value="{{ k }}" {% if f_type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select>
+  <select name="category" onchange="this.form.submit()">
+    <option value="">Категория: все</option>
+    {% for c in categories %}<option {% if f_cat == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+  </select>
+  <select name="invest" onchange="this.form.submit()">
+    <option value="">Вложения: все</option>
+    {% for k, v in invest.items() %}<option value="{{ k }}" {% if f_inv == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select>
+  <select name="automation" onchange="this.form.submit()">
+    <option value="">Авто: все</option>
+    {% for k, v in automation.items() %}<option value="{{ k }}" {% if f_auto == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select>
+  <button type="button" class="txt-btn" data-modal-open="modal-labels">Метка: {{ lbl_name }} ▾</button>
+  <div class="dd">
+    <button type="button" class="txt-btn">Теги{% if tag_ids %} ({{ tag_ids|length }}){% endif %} ▾</button>
+    <div class="dd-menu tags-menu">
+      {% for t in tags_all %}
+      <label class="chip"><input type="checkbox" name="tag" value="{{ t.id }}" {% if t.id in tag_ids %}checked{% endif %} onchange="this.form.submit()"><span class="dot" style="background:{{ t.color }}"></span>{{ t.name }}</label>
+      {% else %}
+      <span class="muted" style="padding:6px 8px">пока нет тегов — <a href="{{ url_for('tags_page') }}">создать</a></span>
+      {% endfor %}
+      <div class="dd-sep"></div>
+      <a href="{{ url_for('tags_page') }}">✎ Редактировать теги</a>
+    </div>
+  </div>
   {% if any_filter %}<a class="fchip reset" href="{{ url_for('index') }}">Сброс ✕</a>{% endif %}
-</div>
+</form>
 
 <div class="layout">
   <section class="panel ilist">
-    <p class="muted list-head">Найдено: {{ total }} · страница {{ page }} из {{ pages }}</p>
+    <p class="muted list-head">Найдено: {{ total }} · страница {{ page }} из {{ pages }} · всего идей: {{ stats.total }} · <a href="{{ url_for('index', label='archived') }}">в архиве: {{ stats.archived }}</a></p>
     {% for idea, tags, labels, sc, sd in ideas %}
     <a class="irow {% if idea.id == sel_id %}active{% endif %}" href="{{ sel_url(idea.id) }}">
       <span class="irow-top">
@@ -165,5 +142,24 @@
     <p class="muted">Список пуст — измените фильтры или <a href="{{ url_for('index') }}">сбросьте их</a>.</p>
     {% endif %}
   </aside>
+</div>
+
+<div class="modal" id="modal-labels">
+  <div class="modal-panel">
+    <div class="modal-head"><b>Метки и сортировка</b><button type="button" class="modal-close" title="Закрыть">✕</button></div>
+    <div class="sort-icons">
+      <a class="sicon{% if sort == 'new' %} on{% endif %}" href="{{ flt_url(sort='new') }}" title="Сначала новые"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg></a>
+      <a class="sicon{% if sort == 'old' %} on{% endif %}" href="{{ flt_url(sort='old') }}" title="Сначала старые"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 107.5-7.5"/><path d="M4.5 4.5V9H9"/><path d="M12 8.5V12l2.5 2.5"/></svg></a>
+      <a class="sicon{% if sort == 'title' %} on{% endif %}" href="{{ flt_url(sort='title') }}" title="По названию">AЯ</a>
+      <a class="sicon{% if sort == 'invest' %} on{% endif %}" href="{{ flt_url(sort='invest') }}" title="По вложениям">₽</a>
+    </div>
+    <div class="dd-sep"></div>
+    <a class="mitem{% if not f_label and show_arch %} on{% endif %}" href="{{ flt_url(label=None, show_archived='1') }}">Все, включая архив</a>
+    <a class="mitem{% if not f_label and not show_arch %} on{% endif %}" href="{{ flt_url(label=None, show_archived=None) }}">Не в архиве</a>
+    <a class="mitem{% if f_label == 'archived' %} on{% endif %}" href="{{ flt_url(label='archived') }}">В архиве</a>
+    {% for l in nav_labels %}<a class="mitem{% if f_label == l.id|string %} on{% endif %}" href="{{ flt_url(label=l.id) }}"><span class="dot" style="background:{{ l.color }}"></span>{{ l.name }}</a>{% endfor %}
+    <div class="dd-sep"></div>
+    <a class="mitem" href="{{ url_for('labels_page') }}">✎ Редактировать метки</a>
+  </div>
 </div>
 {% endblock %}

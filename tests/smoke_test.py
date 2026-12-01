@@ -33,16 +33,23 @@ r = c.get(f"/?sel={iid}")
 assert r.status_code == 200 and "iprev" in r.get_data(as_text=True), "sel param preview"
 r = c.get("/?sel=999999")
 assert r.status_code == 200 and "iprev" in r.get_data(as_text=True), "sel fallback to first row"
-assert 'class="brand"' in html and "deab" in html, "brand ideab!"
+assert 'class="brand"' in html and 'class="flip"' in html and "deab" in html, "brand ideab! one baseline"
 assert 'class="hsearch"' in html and 'id="q"' in html, "header search"
 assert 'title="Новая идея"' in html and 'title="Импорт идей (JSON)"' in html and 'title="Экспорт JSON"' in html, "icon badges"
 assert "Редактировать метки" in html and "Редактировать теги" in html, "edit links in header dropdowns"
+assert 'class="dd"' in html and "dd:hover" not in html, "hover dropdowns markup"
+assert 'onchange="this.form.submit()"' in html, "autosubmit selects"
+assert ">Найти<" not in html, "no submit button"
+assert 'id="modal-labels"' in html and 'data-modal-open="modal-labels"' in html, "labels modal"
+assert 'title="Сначала новые"' in html and 'title="По вложениям"' in html, "sort icons in modal"
+assert "Не в архиве" in html and 'href="/?label=archived"' in html, "modal label items"
+assert 'href="/?sort=title"' in html, "sort icon link"
 tid = q1("SELECT id FROM tags ORDER BY id LIMIT 1")
 tname = q1("SELECT name FROM tags WHERE id = ?", (tid,))
 r = c.get(f"/?type=freelance&tag={tid}")
 h2 = r.get_data(as_text=True)
 assert "Фриланс ✕" in h2 and f"#{tname} ✕" in h2, "applied filter chips"
-assert "Фильтры ▾" in h2 and "Сброс ✕" in h2, "filters dropdown + reset chip"
+assert "Сброс ✕" in h2 and "Метка: все ▾" in h2, "reset chip + label button"
 assert f'href="/?tag={tid}"' in h2, "chip removes only its own param"
 
 fl_none = q1("SELECT COUNT(*) FROM ideas WHERE type='freelance' AND investment='none'")

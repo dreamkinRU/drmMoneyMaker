@@ -218,6 +218,23 @@ def index():
                     items.append((k, v))
         return url_for("index") + ("?" + urllib.parse.urlencode(items) if items else "")
 
+    def flt_url(**overrides):
+        out = []
+        for k, vals in args.lists():
+            if k in ("page", "sel") or k in overrides:
+                continue
+            for v in vals:
+                out.append((k, v))
+        for k, v in overrides.items():
+            if v is None:
+                continue
+            if isinstance(v, (list, tuple)):
+                for vv in v:
+                    out.append((k, vv))
+            else:
+                out.append((k, v))
+        return url_for("index") + ("?" + urllib.parse.urlencode(out) if out else "")
+
     categories = [r["category"] for r in conn.execute(
         "SELECT DISTINCT category FROM ideas WHERE category <> '' ORDER BY category COLLATE NOCASE")]
     tags_all = conn.execute("SELECT * FROM tags ORDER BY name COLLATE NOCASE").fetchall()
@@ -254,7 +271,7 @@ def index():
         categories=categories, tags_all=tags_all, labels_all=labels_all,
         types=TYPES, invest=INVEST, automation=AUTOMATION, stats=stats, page=page, pages=pages,
         total=total, page_url=page_url, preview=preview, sel_id=sel_id, sel_url=sel_url,
-        chip_url_without=chip_url_without)
+        chip_url_without=chip_url_without, flt_url=flt_url)
 
 
 @app.route("/idea/<int:idea_id>")
