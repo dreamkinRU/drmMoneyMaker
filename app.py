@@ -2,6 +2,9 @@ import json
 import mimetypes
 import os
 import re
+import subprocess
+import sys
+import time
 import urllib.parse
 import uuid
 
@@ -14,6 +17,7 @@ from vocab import AUTOMATION, INVEST, INVEST_ORDER, TYPES
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
 PAGE_SIZE = 24
+ROOT = os.path.dirname(os.path.abspath(__file__))
 
 ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf",
                ".txt", ".md", ".csv", ".json", ".doc", ".docx", ".xls",
@@ -40,8 +44,10 @@ def inject_nav():
     conn.close()
     args_items = [(k, v) for k, vals in request.args.lists() for v in vals
                   if k not in ("q", "page", "sel")]
+    upd = update_status()
     return {"nav_labels": nav_labels, "nav_tags": nav_tags,
-            "args_items": args_items, "cur_q": request.args.get("q", "")}
+            "args_items": args_items, "cur_q": request.args.get("q", ""),
+            "upd_behind": upd["behind"], "upd_local": upd["local"], "upd_remote": upd["remote"]}
 
 
 def get_or_create_tag(conn, name):
@@ -668,6 +674,47 @@ def delete_source(src_id):
     conn.commit()
     conn.close()
     return redirect(url_for("sources_page"))
+
+
+_upd_cache = {"ts": 0.0, "behind": False, "ahead": 0, "local": "", "remote": "", "error": ""}
+
+
+def _git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True,
+                          text=True, timeout=20).stdout.strip()
+
+
+def update_status(force=False):
+    now = time.time()
+    if not force and now - _upd_cache["ts"] < 300:
+        return dict(_upd_cache)
+    st = {"ts": now, "behind": False, "ahead": 0, "local": "", "remote": "", "error": ""}
+    try:
+        st["local"] = _git("rev-parse", "--short", "HEAD")
+        _git("fetch", "origin", "main")
+        st["remote"] = _git("rev-parse", "--short", "origin/main")
+        st["ahead"] = int(_git("rev-list", "--count", "HEAD..origin/main") or "0")
+        st["behind"] = st["ahead"] > 0
+    except Exception as e:
+        st["error"] = str(e)[:120]
+    _upd_cache.update(st)
+    return dict(st)
+
+
+@app.route("/update", methods=["GET", "POST"])
+def update_app():
+    launched = False
+    if request.method == "POST":
+        st = update_status(force=True)
+        if st["behind"] and sys.platform == "win32":
+            flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+            subprocess.Popen(["cmd", "/c", "start", "/b", "/min", "", "update.bat"],
+                             cwd=ROOT, close_fds=True, creationflags=flags)
+            launched = True
+        st = update_status()
+    else:
+        st = update_status(force=True)
+    return render_template("update.html", st=st, launched=launched, win32=sys.platform == "win32")
 
 
 @app.route("/gallery")

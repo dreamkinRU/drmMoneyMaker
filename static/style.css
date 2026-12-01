@@ -64,10 +64,16 @@ a:hover { text-decoration: underline; }
 
 .hactions { display: flex; gap: 8px; justify-self: end; align-items: center; }
 .icon-btn {
-  width: 36px; height: 36px; flex: none;
+  width: 36px; height: 36px; flex: none; position: relative;
   display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--border); border-radius: 10px;
-  background: var(--panel-2); color: var(--muted);
+  background: var(--panel-2); color: var(--muted); cursor: pointer;
+}
+.upd-form { display: contents; }
+.upd-dot {
+  position: absolute; top: -4px; right: -4px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--green); border: 2px solid var(--bg);
 }
 .icon-btn:hover { color: var(--text); border-color: var(--accent); text-decoration: none; }
 .icon-btn svg { width: 18px; height: 18px; }

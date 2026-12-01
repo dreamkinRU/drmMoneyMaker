@@ -212,6 +212,15 @@ assert f"Найдено: {TOTAL} ·" in r.get_data(as_text=True), "count after c
 r = c.get("/idea/999")
 assert r.status_code == 404, "404"
 
+# update button in header + /update page
+assert 'class="upd-form"' in html and 'action="/update"' in html, "update button in header"
+r = c.get("/update")
+uhtml = r.get_data(as_text=True)
+assert r.status_code == 200 and "Обновление приложения" in uhtml, "update page"
+r = c.post("/update")
+uhtml = r.get_data(as_text=True)
+assert r.status_code == 200 and "Обновление приложения" in uhtml, "update POST (no launch off Windows)"
+
 # sources registry
 r = c.get("/sources")
 html = r.get_data(as_text=True)
