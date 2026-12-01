@@ -26,3 +26,7 @@ jobs:
         run: |
           python export_static.py
           test -f site/index.html && test -f site/data.js && test -f site/idea-1.html && echo "site OK"
+      - name: Windows scripts present
+        run: |
+          test -f update.bat && test -f deploy_pages.bat
+          grep -q "taskkill" update.bat && grep -q "gh-pages" deploy_pages.bat && echo "bat OK"

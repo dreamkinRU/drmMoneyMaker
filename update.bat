@@ -26,20 +26,24 @@ if exist .app.pid (
   for /f "usebackq delims=" %%p in (.app.pid) do taskkill /PID %%p /F >nul 2>&1
   timeout /t 1 /nobreak >nul
 )
-powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%app.py%'\" | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force } catch {} }" >nul 2>&1
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%%app.py%%'\" | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force } catch {} }" >nul 2>&1
 timeout /t 1 /nobreak >nul
 
 start /b python app.py > app.log 2>&1
 
-rem health-check
+rem health-check (goto только на верхнем уровне, не внутри скобок!)
 set /a i=0
 :wait
-python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%APP_PORT%/', timeout=2).status==200 else 1)" 2>nul && goto ok
+python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%APP_PORT%/', timeout=2).status==200 else 1)" 2>nul
+if %errorlevel%==0 goto ok
 set /a i+=1
-if %i% lss 20 (timeout /t 1 /nobreak >nul & goto wait)
-echo ОШИБКА: приложение не поднялось, см. app.log 1>&2
-exit /b 1
+if %i% geq 20 goto fail
+timeout /t 1 /nobreak >nul
+goto wait
 :ok
-powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%app.py%'\").ProcessId | Select-Object -First 1" > .app.pid 2>nul
+powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%%app.py%%'\").ProcessId | Select-Object -First 1" > .app.pid 2>nul
 echo OK: перезапущено -> http://127.0.0.1:%APP_PORT% (лог: app.log)
 exit /b 0
+:fail
+echo ОШИБКА: приложение не поднялось, см. app.log 1>&2
+exit /b 1
