@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Источники{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Источники ({{ sources|length }})</h1>
+  <p class="muted">Цель справочника — актуальная структурированная база по заработку в интернете. Здесь реестр открытых
+    источников: раз в цикл просматриваешь источник, отмечаешь «проверен», найденные схемы заносишь через
+    <a href="{{ url_for('import_ideas') }}">Импорт JSON</a>. Обновление самого приложения — <b>update.bat</b>.</p>
+  <form class="inline-form" method="post" action="{{ url_for('sources_page') }}">
+    <input name="name" placeholder="Название" required style="width:260px">
+    <input name="url" placeholder="https://…" required style="width:340px">
+    <input name="note" placeholder="Заметка (что брать)" style="width:260px">
+    <button type="submit">Добавить</button>
+  </form>
+  <table class="table" style="margin-top:14px">
+    <thead><tr><th>Источник</th><th>URL</th><th>Заметка</th><th>Проверен</th><th></th></tr></thead>
+    <tbody>
+    {% for s in sources %}
+      <tr>
+        <td><b>{{ s.name }}</b></td>
+        <td><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.url }}</a></td>
+        <td class="muted">{{ s.note }}</td>
+        <td>
+          {% if s.last_checked %}<span class="muted small">{{ s.last_checked }}</span>{% else %}<span class="muted small">—</span>{% endif %}
+          <form class="inline-form" method="post" action="{{ url_for('check_source', src_id=s.id) }}">
+            <button type="submit" title="Отметить просмотренным">✓</button>
+          </form>
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('delete_source', src_id=s.id) }}" onsubmit="return confirm('Удалить источник?')">
+            <button type="submit" class="btn danger-btn">✕</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">Источников пока нет.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

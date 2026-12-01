@@ -212,4 +212,23 @@ assert f"Найдено: {TOTAL} ·" in r.get_data(as_text=True), "count after c
 r = c.get("/idea/999")
 assert r.status_code == 404, "404"
 
+# sources registry
+r = c.get("/sources")
+html = r.get_data(as_text=True)
+assert r.status_code == 200 and "Источники" in html, "sources page"
+n_src0 = q1("SELECT COUNT(*) FROM sources")
+assert n_src0 >= 10, "default sources seeded"
+r = c.post("/sources", data={"name": "ci-источник", "url": "https://example.com/ci", "note": "smoke"})
+assert r.status_code == 302
+html = c.get("/sources").get_data(as_text=True)
+assert "ci-источник" in html and "https://example.com/ci" in html, "source added"
+sid = q1("SELECT id FROM sources WHERE url = 'https://example.com/ci'")
+assert q1("SELECT last_checked FROM sources WHERE id = ?", (sid,)) is None, "not checked yet"
+r = c.post(f"/sources/{sid}/check")
+assert r.status_code == 302
+assert q1("SELECT last_checked FROM sources WHERE id = ?", (sid,)) is not None, "last_checked set"
+r = c.post(f"/sources/{sid}/delete")
+assert r.status_code == 302
+assert q1("SELECT COUNT(*) FROM sources") == n_src0, "source deleted"
+
 print("smoke OK, total ideas:", TOTAL)

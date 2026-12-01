@@ -23,6 +23,21 @@ DEFAULT_LABELS = [
     ("Отклонено", "#e07a7a", 0),
 ]
 
+DEFAULT_SOURCES = [
+    ("Habr — статьи и «лучшее» по теме заработка", "https://habr.com/ru/", "Просмотр вручную; найденные схемы заносятся через Импорт JSON"),
+    ("Reddit r/beermoney", "https://www.reddit.com/r/beermoney/", "Проверенные micro-заработки"),
+    ("Reddit r/SideHustle", "https://www.reddit.com/r/SideHustle/", "Подработки и авто-идеи"),
+    ("Reddit r/passive_income", "https://www.reddit.com/r/passive_income/", "Пассивный доход"),
+    ("Indie Hackers", "https://www.indiehackers.com/", "Микро-SaaS и авто-продукты"),
+    ("Product Hunt", "https://www.producthunt.com/", "Новые инструменты и запуски"),
+    ("GitHub Topics — автоматизация", "https://github.com/topics/automation", "Готовые скрипты и боты"),
+    ("grants.gov — гранты (США)", "https://www.grants.gov/", "Публичный реестр грантов"),
+    ("zakupki.gov.ru — реестр закупок РФ", "https://zakupki.gov.ru/", "Публичный API, мониторинг закупок"),
+    ("pravo.gov.ru — правовые акты РФ", "https://pravo.gov.ru/", "Мониторинг изменений законодательства"),
+    ("hh.ru API — вакансии", "https://github.com/hhru/api", "Публичная документация API вакансий"),
+    ("ЦБ РФ — курсы валют", "https://www.cbr.ru/development/SXML/", "Официальный XML курсов для ботов"),
+]
+
 
 def get_or_create_tag(conn, name):
     name = name.strip()
@@ -42,6 +57,11 @@ def seed():
         conn.execute(
             "INSERT OR IGNORE INTO labels(name, color, is_archived) VALUES(?, ?, ?)",
             (name, color, arch),
+        )
+    for name, url, note in DEFAULT_SOURCES:
+        conn.execute(
+            "INSERT OR IGNORE INTO sources(name, url, note) VALUES(?, ?, ?)",
+            (name, url, note),
         )
     count = 0
     for fname in sorted(os.listdir(IDEAS_DIR)):
