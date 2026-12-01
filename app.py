@@ -47,6 +47,7 @@ def inject_nav():
     args_items = [(k, v) for k, vals in request.args.lists() for v in vals
                   if k not in ("q", "page", "sel")]
     ensure_upd_thread()
+    ensure_orders_thread()
     upd = update_status()
     return {"nav_labels": nav_labels, "nav_tags": nav_tags,
             "args_items": args_items, "cur_q": request.args.get("q", ""),
@@ -721,6 +722,30 @@ def ensure_upd_thread():
         if not _upd_started:
             _upd_started = True
             threading.Thread(target=_upd_loop, daemon=True).start()
+
+
+_orders_lock = threading.Lock()
+_orders_started = False
+
+
+def _orders_loop():
+    while True:
+        try:
+            source, orders = scraper.fetch_orders()
+            new = scraper.save_orders(source, orders)
+            scraper.set_kv("orders_last_msg", "авто: «%s», получено %d, новых %d" % (source, len(orders), new))
+            scraper.set_kv("orders_last_error", "")
+        except Exception as e:
+            scraper.set_kv("orders_last_error", str(e)[:300])
+        time.sleep(1800)
+
+
+def ensure_orders_thread():
+    global _orders_started
+    with _orders_lock:
+        if not _orders_started:
+            _orders_started = True
+            threading.Thread(target=_orders_loop, daemon=True).start()
 
 
 def update_status(force=False):

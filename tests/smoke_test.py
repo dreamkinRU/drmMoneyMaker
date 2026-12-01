@@ -36,7 +36,9 @@ assert r.status_code == 200 and "iprev" in r.get_data(as_text=True), "sel fallba
 assert 'class="logo"' in html and 'aria-label="ideab!"' in html and 'class="g"' in html, "brand svg logo"
 assert 'class="hsearch"' in html and 'id="q"' in html, "header search"
 assert 'title="Новая идея"' in html and 'title="Импорт идей (JSON)"' in html and 'title="Экспорт JSON"' in html, "icon badges"
-assert "Редактировать метки" in html and "Редактировать теги" in html, "edit links in header dropdowns"
+hactions = html.split('class="hactions"', 1)[1].split("</nav>", 1)[0]
+assert "Теги" not in hactions and "Метки" not in hactions, "no tag/label dropdowns in header"
+assert 'href="/tags"' in html and 'href="/labels"' in html, "tag/label editor links in footer"
 assert 'class="dd"' in html and "dd:hover" not in html, "hover dropdowns markup"
 assert 'onchange="applyFilters(this.form)"' in html, "ajax autosubmit"
 assert 'id="dynamic"' in html and 'id="chips-row"' in html and 'id="filterbar"' in html, "ajax zones"
@@ -69,7 +71,7 @@ assert "irow-sub" in r.get_data(as_text=True), "row badges present"
 css = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "static", "style.css"), encoding="utf-8").read()
 assert "::-webkit-scrollbar" in css, "styled scrollbar"
 assert "dd:focus-within" not in css, "dropdowns are hover-only"
-assert html.count('class="dd-menu') >= 8, "hover menus: header 2 + filterbar 6"
+assert html.count('class="dd-menu') >= 7, "hover menus: filterbar 6 + update tooltip 1"
 assert 'name="type" value="freelance"' in r.get_data(as_text=True), "type checkbox dropdown"
 
 q = "копирайтинг"
