@@ -1,0 +1,10 @@
+services:
+  web:
+    build: .
+    ports:
+      # локально/за nginx: наружу торчит только 8000
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+    restart: unless-stopped

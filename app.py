@@ -346,4 +346,5 @@ def uploaded(name):
 
 if __name__ == "__main__":
     db.init_db()
-    app.run(host="127.0.0.1", port=8000, debug=False)
+    app.run(host=os.environ.get("HOST", "127.0.0.1"),
+            port=int(os.environ.get("PORT", "8000")), debug=False)
