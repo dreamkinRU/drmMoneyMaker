@@ -32,12 +32,20 @@
           <a href="{{ url_for('labels_page') }}">✎ Редактировать метки</a>
         </div>
       </div>
-      <form method="post" action="{{ url_for('update_app') }}" class="upd-form">
-        <button type="submit" class="icon-btn" title="Проверить обновления{% if upd_behind %} — доступна новая версия {{ upd_remote }}{% endif %} (обновить и перезапустить)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
-          {% if upd_behind %}<span class="upd-dot" title="Доступна новая версия {{ upd_remote }}"></span>{% endif %}
-        </button>
-      </form>
+      <div class="dd">
+        <form method="post" action="{{ url_for('update_app') }}" class="upd-form" id="upd-form">
+          <button type="submit" class="icon-btn upd" id="upd-btn" title="Обновление: нажмите, чтобы проверить и обновить сервер">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+            {% if upd_behind %}<span class="upd-dot"></span>{% endif %}
+          </button>
+        </form>
+        <div class="dd-menu upd-tip" id="upd-tip">
+          <div class="ut-row"><span>Версия</span><b><span id="upd-local">{{ upd_local or "—" }}</span> → <span id="upd-remote">{{ upd_remote or "—" }}</span></b></div>
+          <div class="ut-row"><span>Статус</span><b id="upd-status">{% if upd_behind %}новая версия +{{ upd_ahead }}{% else %}актуально{% endif %}</b></div>
+          <div class="ut-row"><span class="muted" id="upd-last">{{ upd_last }}</span></div>
+          <div class="ut-row muted">Нажмите кнопку — проверит версию и, если есть обновление, запустит update.bat</div>
+        </div>
+      </div>
       <a class="icon-btn" href="{{ url_for('import_ideas') }}" title="Импорт идей (JSON)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9m0 0L8.5 9.5M12 13l3.5-3.5"/><path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15"/></svg>
       </a>

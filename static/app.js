@@ -66,6 +66,32 @@ document.addEventListener("keydown", function (e) {
   }
 });
 
+var uf = document.getElementById("upd-form");
+if (uf) {
+  uf.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var st = document.getElementById("upd-status"), last = document.getElementById("upd-last"),
+        loc = document.getElementById("upd-local"), rem = document.getElementById("upd-remote");
+    if (st) st.textContent = "проверяю…";
+    fetch(uf.getAttribute("action"), { method: "POST" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var s = d.st || {};
+        if (loc) loc.textContent = s.local || "—";
+        if (rem) rem.textContent = s.remote || "—";
+        if (st) st.textContent = s.behind ? "новая версия +" + s.ahead : "актуально";
+        if (last) last.textContent = d.launched
+          ? "обновление запущено " + new Date().toLocaleTimeString() + " — сервер перезапустится"
+          : "проверено " + new Date().toLocaleTimeString();
+        if (d.launched) setTimeout(function () { location.reload(); }, 12000);
+      })
+      .catch(function () {
+        if (last) last.textContent = "обновление запущено — обновите страницу через ~10 сек";
+        setTimeout(function () { location.reload(); }, 12000);
+      });
+  });
+}
+
 var dz = document.getElementById("dropzone");
 if (dz) {
   ["dragover", "dragenter"].forEach(function (ev) {

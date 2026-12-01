@@ -8,8 +8,8 @@ import time
 import urllib.parse
 import uuid
 
-from flask import (Flask, Response, abort, redirect, render_template, request,
-                   send_from_directory, url_for)
+from flask import (Flask, Response, abort, jsonify, redirect, render_template,
+                   request, send_from_directory, url_for)
 
 import db
 from vocab import AUTOMATION, INVEST, INVEST_ORDER, TYPES
@@ -47,7 +47,8 @@ def inject_nav():
     upd = update_status()
     return {"nav_labels": nav_labels, "nav_tags": nav_tags,
             "args_items": args_items, "cur_q": request.args.get("q", ""),
-            "upd_behind": upd["behind"], "upd_local": upd["local"], "upd_remote": upd["remote"]}
+            "upd_behind": upd["behind"], "upd_ahead": upd["ahead"],
+            "upd_local": upd["local"], "upd_remote": upd["remote"], "upd_last": upd["last"]}
 
 
 def get_or_create_tag(conn, name):
@@ -676,7 +677,8 @@ def delete_source(src_id):
     return redirect(url_for("sources_page"))
 
 
-_upd_cache = {"ts": 0.0, "behind": False, "ahead": 0, "local": "", "remote": "", "error": ""}
+_upd_cache = {"ts": 0.0, "behind": False, "ahead": 0, "local": "", "remote": "",
+              "error": "", "last": "ещё не проверялось"}
 
 
 def _git(*args):
@@ -688,7 +690,8 @@ def update_status(force=False):
     now = time.time()
     if not force and now - _upd_cache["ts"] < 300:
         return dict(_upd_cache)
-    st = {"ts": now, "behind": False, "ahead": 0, "local": "", "remote": "", "error": ""}
+    st = {"ts": now, "behind": False, "ahead": 0, "local": "", "remote": "",
+          "error": "", "last": _upd_cache.get("last", "")}
     try:
         st["local"] = _git("rev-parse", "--short", "HEAD")
         _git("fetch", "origin", "main")
@@ -711,10 +714,13 @@ def update_app():
             subprocess.Popen(["cmd", "/c", "start", "/b", "/min", "", "update.bat"],
                              cwd=ROOT, close_fds=True, creationflags=flags)
             launched = True
+            _upd_cache["last"] = "обновление запущено " + time.strftime("%H:%M:%S")
+        elif not st["behind"]:
+            _upd_cache["last"] = "актуально, проверено " + time.strftime("%H:%M:%S")
         st = update_status()
     else:
         st = update_status(force=True)
-    return render_template("update.html", st=st, launched=launched, win32=sys.platform == "win32")
+    return jsonify({"st": st, "launched": launched, "win32": sys.platform == "win32"})
 
 
 @app.route("/gallery")
