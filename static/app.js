@@ -73,7 +73,7 @@ if (uf) {
     var st = document.getElementById("upd-status"), last = document.getElementById("upd-last"),
         loc = document.getElementById("upd-local"), rem = document.getElementById("upd-remote");
     if (st) st.textContent = "проверяю…";
-    fetch(uf.getAttribute("action"), { method: "POST" })
+    fetch(uf.getAttribute("action"), { method: "POST", headers: { "X-Requested-With": "fetch" } })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var s = d.st || {};
