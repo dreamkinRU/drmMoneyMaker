@@ -1,4 +1,5 @@
 import json
+import math
 import mimetypes
 import os
 import re
@@ -676,6 +677,23 @@ def sources_page():
     kind = request.args.get("kind", "").strip()
     checked = request.args.get("checked", "")
     active = request.args.get("active", "")
+    sort = request.args.get("sort", "name")
+    order = "DESC" if request.args.get("dir", "asc") == "desc" else "ASC"
+    page = max(1, int(request.args.get("page", 1)))
+    meta = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
+    try:
+        per_page = int(meta.get("src_per_page", "25"))
+    except ValueError:
+        per_page = 25
+    if per_page not in (25, 50, 100, 500):
+        per_page = 25
+    sort_map = {
+        "name": "name COLLATE NOCASE",
+        "kind": "kind COLLATE NOCASE, name COLLATE NOCASE",
+        "checked": "last_checked IS NULL, last_checked",
+        "active": "active, name COLLATE NOCASE",
+        "created": "created_at",
+    }
     sql = "SELECT * FROM sources WHERE 1=1"
     params = []
     if q:
@@ -693,15 +711,26 @@ def sources_page():
         sql += " AND active = 1"
     elif active == "no":
         sql += " AND active = 0"
-    sql += " ORDER BY name COLLATE NOCASE"
+    total = conn.execute("SELECT COUNT(*) FROM (" + sql + ")", params).fetchone()[0]
+    sql += " ORDER BY %s %s LIMIT ? OFFSET ?" % (sort_map.get(sort, sort_map["name"]), order)
+    params += [per_page, (page - 1) * per_page]
     rows = conn.execute(sql, params).fetchall()
     kinds = [r["kind"] for r in conn.execute(
         "SELECT DISTINCT kind FROM sources WHERE kind != '' ORDER BY kind").fetchall()]
-    meta = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
+    stats = {
+        "total": conn.execute("SELECT COUNT(*) FROM sources").fetchone()[0],
+        "active": conn.execute("SELECT COUNT(*) FROM sources WHERE active = 1").fetchone()[0],
+        "checked": conn.execute("SELECT COUNT(*) FROM sources WHERE last_checked IS NOT NULL").fetchone()[0],
+        "unchecked": conn.execute("SELECT COUNT(*) FROM sources WHERE last_checked IS NULL").fetchone()[0],
+    }
+    kind_stats = {r["kind"]: r["c"] for r in conn.execute(
+        "SELECT kind, COUNT(*) c FROM sources WHERE kind != '' GROUP BY kind ORDER BY c DESC").fetchall()}
+    pages = max(1, math.ceil(total / per_page))
     conn.close()
     return render_template("sources.html", sources=rows, kinds=kinds, src_kinds=SRC_KINDS,
                            q=q, kind=kind, checked=checked, active=active, meta=meta,
-                           total=len(rows))
+                           total=total, stats=stats, kind_stats=kind_stats,
+                           sort=sort, order=order, page=page, pages=pages, per_page=per_page)
 
 
 @app.route("/sources/<int:src_id>/edit", methods=["POST"])
@@ -729,9 +758,13 @@ def toggle_source(src_id):
 def sources_settings():
     compact = 1 if request.form.get("compact") else 0
     cols = request.form.getlist("cols")
+    per_page = request.form.get("per_page", "25")
+    if per_page not in ("25", "50", "100", "500"):
+        per_page = "25"
     conn = db.get_db()
     conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('src_compact', ?)", (str(compact),))
     conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('src_cols', ?)", (",".join(cols),))
+    conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('src_per_page', ?)", (per_page,))
     conn.commit()
     conn.close()
     return redirect(url_for("sources_page"))
