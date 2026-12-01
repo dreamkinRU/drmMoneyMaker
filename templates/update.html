@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Обновление{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Обновление приложения</h1>
+  <p class="muted">Текущая версия: <b>{{ st.local or "—" }}</b> · origin/main: <b>{{ st.remote or "—" }}</b>{% if st.behind %} · новых коммитов: <b>{{ st.ahead }}</b>{% endif %}</p>
+  {% if st.error %}<p class="muted">git: {{ st.error }}</p>{% endif %}
+  {% if launched %}
+    <p><b>Обновление запущено.</b> update.bat скачает новую версию, обновит базу и перезапустит сервер.
+    Подождите ~10 секунд и <a href="{{ url_for('index') }}">обновите страницу</a>.</p>
+  {% elif st.behind and win32 %}
+    <p>Доступна новая версия (<b>{{ st.remote }}</b>, +{{ st.ahead }} коммитов).</p>
+    <form method="post" action="{{ url_for('update_app') }}">
+      <button type="submit">Обновить сейчас и перезапустить</button>
+    </form>
+  {% elif st.behind %}
+    <p>Доступна новая версия (<b>{{ st.remote }}</b>). Автообновление работает в Windows-версии: запустите <b>update.bat</b>.</p>
+  {% else %}
+    <p>У вас актуальная версия.</p>
+  {% endif %}
+</section>
+{% endblock %}
