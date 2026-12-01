@@ -56,6 +56,13 @@ fl_none = q1("SELECT COUNT(*) FROM ideas WHERE type='freelance' AND investment='
 r = c.get("/?type=freelance&invest=none")
 assert r.status_code == 200 and f"Найдено: {fl_none} ·" in r.get_data(as_text=True), "type+invest filter"
 
+fl_multi = q1("SELECT COUNT(*) FROM ideas WHERE type IN ('freelance','business')")
+r = c.get("/?type=freelance&type=business")
+assert f"Найдено: {fl_multi} ·" in r.get_data(as_text=True), "multi-select type"
+r = c.get("/")
+assert "irow-sub" not in r.get_data(as_text=True), "no duplicate badges in list rows"
+assert 'name="type" value="freelance"' in r.get_data(as_text=True), "type checkbox dropdown"
+
 q = "копирайтинг"
 exp = q1("""SELECT COUNT(*) FROM ideas i WHERE (ulower(i.title) LIKE ? OR ulower(i.summary) LIKE ?
              OR ulower(i.investment_note) LIKE ?) OR EXISTS (SELECT 1 FROM steps s WHERE s.idea_id = i.id

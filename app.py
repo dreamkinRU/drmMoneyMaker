@@ -118,10 +118,10 @@ def index():
     conn = db.get_db()
     args = request.args
     q = args.get("q", "").strip()
-    f_type = args.get("type", "")
-    f_cat = args.get("category", "")
-    f_inv = args.get("invest", "")
-    f_auto = args.get("automation", "")
+    f_types = [v for v in args.getlist("type") if v in TYPES]
+    f_cats = [v for v in args.getlist("category") if v]
+    f_invs = [v for v in args.getlist("invest") if v in INVEST]
+    f_autos = [v for v in args.getlist("automation") if v in AUTOMATION]
     f_label = args.get("label", "")
     show_arch = args.get("show_archived") == "1"
     sort_key = args.get("sort", "new")
@@ -138,18 +138,18 @@ def index():
                 SELECT 1 FROM steps s WHERE s.idea_id = i.id AND
                 (ulower(s.title) LIKE ulower(?) OR ulower(s.content) LIKE ulower(?))))""")
         params += [f"%{q}%"] * 5
-    if f_type in TYPES:
-        where.append("i.type = ?")
-        params.append(f_type)
-    if f_cat:
-        where.append("i.category = ?")
-        params.append(f_cat)
-    if f_inv in INVEST:
-        where.append("i.investment = ?")
-        params.append(f_inv)
-    if f_auto in AUTOMATION:
-        where.append("i.automation = ?")
-        params.append(f_auto)
+    if f_types:
+        where.append("i.type IN (%s)" % ",".join("?" * len(f_types)))
+        params += f_types
+    if f_cats:
+        where.append("i.category IN (%s)" % ",".join("?" * len(f_cats)))
+        params += f_cats
+    if f_invs:
+        where.append("i.investment IN (%s)" % ",".join("?" * len(f_invs)))
+        params += f_invs
+    if f_autos:
+        where.append("i.automation IN (%s)" % ",".join("?" * len(f_autos)))
+        params += f_autos
     if f_label == "archived":
         where.append("EXISTS (SELECT 1 FROM idea_labels il JOIN labels l ON l.id = il.label_id "
                      "WHERE il.idea_id = i.id AND l.is_archived = 1)")
@@ -266,8 +266,8 @@ def index():
         return url_for("index") + "?" + urllib.parse.urlencode(items)
 
     return render_template(
-        "index.html", ideas=enriched, q=q, f_type=f_type, f_cat=f_cat, f_inv=f_inv,
-        f_auto=f_auto, f_label=f_label, show_arch=show_arch, sort=sort_key, tag_ids=set(tag_ids),
+        "index.html", ideas=enriched, q=q, f_types=f_types, f_cats=f_cats, f_invs=f_invs,
+        f_autos=f_autos, f_label=f_label, show_arch=show_arch, sort=sort_key, tag_ids=set(tag_ids),
         categories=categories, tags_all=tags_all, labels_all=labels_all,
         types=TYPES, invest=INVEST, automation=AUTOMATION, stats=stats, page=page, pages=pages,
         total=total, page_url=page_url, preview=preview, sel_id=sel_id, sel_url=sel_url,

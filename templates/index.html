@@ -1,36 +1,44 @@
 {% extends "base.html" %}
 {% block content %}
-{% set any_filter = q or f_type or f_cat or f_inv or f_auto or f_label or show_arch or tag_ids or sort != 'new' %}
+{% set any_filter = q or f_types or f_cats or f_invs or f_autos or f_label or show_arch or tag_ids or sort != 'new' %}
 {% if f_label == 'archived' %}{% set lbl_name = 'В архиве' %}{% elif f_label %}{% set ln = nav_labels|selectattr('id', 'equalto', f_label|int)|first %}{% set lbl_name = ln.name if ln else 'Метка' %}{% else %}{% set lbl_name = 'все' %}{% endif %}
 <form method="get" action="{{ url_for('index') }}" class="filterbar">
   <input type="hidden" name="q" value="{{ q }}">
   {% if q %}<a class="fchip" href="{{ chip_url_without('q') }}" title="Убрать поиск">«{{ q }}» ✕</a>{% endif %}
-  {% if f_type %}<a class="fchip" href="{{ chip_url_without('type') }}">{{ types.get(f_type, f_type) }} ✕</a>{% endif %}
-  {% if f_cat %}<a class="fchip" href="{{ chip_url_without('category') }}">{{ f_cat }} ✕</a>{% endif %}
-  {% if f_inv %}<a class="fchip" href="{{ chip_url_without('invest') }}">{{ invest.get(f_inv, f_inv) }} ✕</a>{% endif %}
-  {% if f_auto %}<a class="fchip" href="{{ chip_url_without('automation') }}">{{ automation.get(f_auto, f_auto) }} ✕</a>{% endif %}
+  {% for tv in f_types %}<a class="fchip" href="{{ chip_url_without('type', tv) }}">{{ types.get(tv, tv) }} ✕</a>{% endfor %}
+  {% for cv in f_cats %}<a class="fchip" href="{{ chip_url_without('category', cv) }}">{{ cv }} ✕</a>{% endfor %}
+  {% for iv in f_invs %}<a class="fchip" href="{{ chip_url_without('invest', iv) }}">{{ invest.get(iv, iv) }} ✕</a>{% endfor %}
+  {% for av in f_autos %}<a class="fchip" href="{{ chip_url_without('automation', av) }}">{{ automation.get(av, av) }} ✕</a>{% endfor %}
   {% if f_label == 'archived' %}<a class="fchip" href="{{ chip_url_without('label') }}">В архиве ✕</a>
   {% elif f_label %}<a class="fchip" href="{{ chip_url_without('label') }}">{{ lbl_name }} ✕</a>{% endif %}
   {% for tid in tag_ids %}{% set tn = tags_all|selectattr('id', 'equalto', tid)|first %}<a class="fchip" href="{{ chip_url_without('tag', tid|string) }}">#{{ tn.name if tn else tid }} ✕</a>{% endfor %}
   {% if show_arch %}<a class="fchip" href="{{ chip_url_without('show_archived') }}">Архивные ✕</a>{% endif %}
   {% if sort != 'new' %}<a class="fchip" href="{{ chip_url_without('sort') }}">Сортировка ✕</a>{% endif %}
   <span class="fsep"></span>
-  <select name="type" onchange="this.form.submit()">
-    <option value="">Тип: все</option>
-    {% for k, v in types.items() %}<option value="{{ k }}" {% if f_type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
-  </select>
-  <select name="category" onchange="this.form.submit()">
-    <option value="">Категория: все</option>
-    {% for c in categories %}<option {% if f_cat == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
-  </select>
-  <select name="invest" onchange="this.form.submit()">
-    <option value="">Вложения: все</option>
-    {% for k, v in invest.items() %}<option value="{{ k }}" {% if f_inv == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
-  </select>
-  <select name="automation" onchange="this.form.submit()">
-    <option value="">Авто: все</option>
-    {% for k, v in automation.items() %}<option value="{{ k }}" {% if f_auto == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
-  </select>
+  <div class="dd">
+    <button type="button" class="txt-btn">{% if f_types %}Тип ({{ f_types|length }}) ▾{% else %}Тип: все ▾{% endif %}</button>
+    <div class="dd-menu tags-menu">
+      {% for k, v in types.items() %}<label class="chip"><input type="checkbox" name="type" value="{{ k }}" {% if k in f_types %}checked{% endif %} onchange="this.form.submit()">{{ v }}</label>{% endfor %}
+    </div>
+  </div>
+  <div class="dd">
+    <button type="button" class="txt-btn">{% if f_cats %}Категория ({{ f_cats|length }}) ▾{% else %}Категория: все ▾{% endif %}</button>
+    <div class="dd-menu tags-menu">
+      {% for c in categories %}<label class="chip"><input type="checkbox" name="category" value="{{ c }}" {% if c in f_cats %}checked{% endif %} onchange="this.form.submit()">{{ c }}</label>{% endfor %}
+    </div>
+  </div>
+  <div class="dd">
+    <button type="button" class="txt-btn">{% if f_invs %}Вложения ({{ f_invs|length }}) ▾{% else %}Вложения: все ▾{% endif %}</button>
+    <div class="dd-menu tags-menu">
+      {% for k, v in invest.items() %}<label class="chip"><input type="checkbox" name="invest" value="{{ k }}" {% if k in f_invs %}checked{% endif %} onchange="this.form.submit()">{{ v }}</label>{% endfor %}
+    </div>
+  </div>
+  <div class="dd">
+    <button type="button" class="txt-btn">{% if f_autos %}Авто ({{ f_autos|length }}) ▾{% else %}Авто: все ▾{% endif %}</button>
+    <div class="dd-menu tags-menu">
+      {% for k, v in automation.items() %}<label class="chip"><input type="checkbox" name="automation" value="{{ k }}" {% if k in f_autos %}checked{% endif %} onchange="this.form.submit()">{{ v }}</label>{% endfor %}
+    </div>
+  </div>
   <button type="button" class="txt-btn" data-modal-open="modal-labels">Метка: {{ lbl_name }} ▾</button>
   <div class="dd">
     <button type="button" class="txt-btn">Теги{% if tag_ids %} ({{ tag_ids|length }}){% endif %} ▾</button>
@@ -55,15 +63,9 @@
       <span class="irow-top">
         <span class="ldot" style="background:{{ labels[0].color if labels else '#3a4457' }}"></span>
         <b>{{ idea.title }}</b>
+        <span class="irow-steps">{{ sd }}/{{ sc }}</span>
       </span>
-      <span class="irow-sub">
-        <span class="badge">{{ types.get(idea.type, idea.type) }}</span>
-        <span class="badge invest">{{ invest.get(idea.investment, idea.investment) }}</span>
-        <span class="badge auto">{{ automation.get(idea.automation, idea.automation) }}</span>
-        {% for l in labels %}<span class="badge" style="border-color:{{ l.color }};color:{{ l.color }}">{{ l.name }}</span>{% endfor %}
-        {% for t in tags[:3] %}<span class="badge tag" style="border-color:{{ t.color }}66;color:{{ t.color }}">#{{ t.name }}</span>{% endfor %}
-      </span>
-      <span class="irow-meta">{{ sd }}/{{ sc }} шагов{% if idea.income_forecast %} · {{ idea.income_forecast }}{% endif %}</span>
+      <span class="irow-meta">{% if idea.income_forecast %}{{ idea.income_forecast }}{% else %}—{% endif %}</span>
     </a>
     {% else %}
     <p class="muted" style="padding:10px">Ничего не найдено. <a href="{{ url_for('index') }}">Сбросить фильтры</a></p>
