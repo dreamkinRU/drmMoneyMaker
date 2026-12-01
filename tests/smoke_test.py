@@ -212,14 +212,15 @@ assert f"Найдено: {TOTAL} ·" in r.get_data(as_text=True), "count after c
 r = c.get("/idea/999")
 assert r.status_code == 404, "404"
 
-# update button in header + /update page
-assert 'class="upd-form"' in html and 'action="/update"' in html, "update button in header"
+# update button + hover tooltip in header, JSON API
+assert 'id="upd-btn"' in html and 'id="upd-tip"' in html and 'id="upd-form"' in html, "update button + tooltip in header"
 r = c.get("/update")
-uhtml = r.get_data(as_text=True)
-assert r.status_code == 200 and "Обновление приложения" in uhtml, "update page"
+udata = json.loads(r.get_data(as_text=True))
+assert r.status_code == 200 and "local" in udata["st"] and "behind" in udata["st"], "update status json"
 r = c.post("/update")
-uhtml = r.get_data(as_text=True)
-assert r.status_code == 200 and "Обновление приложения" in uhtml, "update POST (no launch off Windows)"
+udata = json.loads(r.get_data(as_text=True))
+assert r.status_code == 200 and udata["launched"] is False and "st" in udata, "update POST json (no launch off Windows)"
+assert "upd-form" in js, "ajax update js"
 
 # sources registry
 r = c.get("/sources")

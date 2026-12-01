@@ -70,11 +70,19 @@ a:hover { text-decoration: underline; }
   background: var(--panel-2); color: var(--muted); cursor: pointer;
 }
 .upd-form { display: contents; }
+.icon-btn.upd { width: 44px; height: 44px; border-radius: 12px; }
+.icon-btn.upd svg { width: 26px; height: 26px; }
 .upd-dot {
   position: absolute; top: -4px; right: -4px;
   width: 10px; height: 10px; border-radius: 50%;
   background: var(--green); border: 2px solid var(--bg);
 }
+.upd-tip { min-width: 280px; padding: 10px 12px; cursor: default; }
+.ut-row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 14px;
+  padding: 3px 0; font-size: 13px; color: var(--muted);
+}
+.ut-row b { color: var(--text); font-weight: 600; text-align: right; }
 .icon-btn:hover { color: var(--text); border-color: var(--accent); text-decoration: none; }
 .icon-btn svg { width: 18px; height: 18px; }
 .icon-btn.new { background: var(--green); border-color: var(--green); }
