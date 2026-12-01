@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel filters">
+  <form method="get" action="{{ url_for('index') }}">
+    <div class="frow">
+      <input class="grow" type="search" name="q" value="{{ q }}" placeholder="Поиск по названию, описанию, вложениям…">
+      <select name="type">
+        <option value="">Тип: все</option>
+        {% for k, v in types.items() %}<option value="{{ k }}" {% if f_type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+      <select name="category">
+        <option value="">Категория: все</option>
+        {% for c in categories %}<option {% if f_cat == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+      <select name="invest">
+        <option value="">Вложения: все</option>
+        {% for k, v in invest.items() %}<option value="{{ k }}" {% if f_inv == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+      <select name="label">
+        <option value="">Метка: все</option>
+        <option value="archived" {% if f_label == 'archived' %}selected{% endif %}>Только в архиве</option>
+        {% for l in labels_all %}<option value="{{ l.id }}" {% if f_label == l.id|string %}selected{% endif %}>{{ l.name }}</option>{% endfor %}
+      </select>
+      <select name="sort">
+        <option value="new" {% if sort == 'new' %}selected{% endif %}>Сначала новые</option>
+        <option value="old" {% if sort == 'old' %}selected{% endif %}>Сначала старые</option>
+        <option value="title" {% if sort == 'title' %}selected{% endif %}>По названию</option>
+        <option value="invest" {% if sort == 'invest' %}selected{% endif %}>По вложениям</option>
+      </select>
+      <button type="submit">Фильтровать</button>
+      <a class="btn ghost" href="{{ url_for('index') }}">Сброс</a>
+    </div>
+    <div class="frow wrap">
+      <span class="muted">Теги:</span>
+      {% for t in tags_all %}
+      <label class="chip"><input type="checkbox" name="tag" value="{{ t.id }}" {% if t.id in tag_ids %}checked{% endif %}><span class="dot" style="background:{{ t.color }}"></span>{{ t.name }}</label>
+      {% endfor %}
+      {% if not tags_all %}<span class="muted">пока нет тегов</span>{% endif %}
+    </div>
+    <div class="frow">
+      <label class="chip"><input type="checkbox" name="show_archived" value="1" {% if show_arch %}checked{% endif %}> Показать архивные</label>
+    </div>
+  </form>
+</section>
+
+<p class="muted">Найдено: {{ ideas|length }} из {{ total }}</p>
+
+<section class="grid">
+  {% for idea, tags, labels in ideas %}
+  <a class="card" href="{{ url_for('idea', idea_id=idea.id) }}">
+    <h3>{{ idea.title }}</h3>
+    <p class="muted clamp">{{ idea.summary }}</p>
+    <div class="badges">
+      <span class="badge">{{ types.get(idea.type, idea.type) }}</span>
+      {% if idea.category %}<span class="badge">{{ idea.category }}</span>{% endif %}
+      <span class="badge invest">{{ invest.get(idea.investment, idea.investment) }}</span>
+      {% for l in labels %}<span class="badge" style="border-color:{{ l.color }};color:{{ l.color }}">{{ l.name }}</span>{% endfor %}
+      {% for t in tags %}<span class="badge tag" style="border-color:{{ t.color }}66;color:{{ t.color }}">#{{ t.name }}</span>{% endfor %}
+    </div>
+    <div class="meta muted">{{ idea.income_forecast }}{% if idea.time_to_money %} · первый доход: {{ idea.time_to_money }}{% endif %}</div>
+  </a>
+  {% else %}
+  <p class="muted">Ничего не найдено. <a href="{{ url_for('index') }}">Сбросить фильтры</a></p>
+  {% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,74 @@
+CREATE TABLE IF NOT EXISTS ideas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    slug TEXT UNIQUE,
+    summary TEXT DEFAULT '',
+    type TEXT DEFAULT '',
+    category TEXT DEFAULT '',
+    investment TEXT DEFAULT 'none',
+    investment_note TEXT DEFAULT '',
+    income_forecast TEXT DEFAULT '',
+    time_to_money TEXT DEFAULT '',
+    risks TEXT DEFAULT '[]',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS steps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+    ord INTEGER NOT NULL DEFAULT 0,
+    title TEXT DEFAULT '',
+    content TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT UNIQUE NOT NULL,
+    color TEXT DEFAULT '#7aa2f7'
+);
+
+CREATE TABLE IF NOT EXISTS idea_tags (
+    idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+    tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (idea_id, tag_id)
+);
+
+CREATE TABLE IF NOT EXISTS labels (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT UNIQUE NOT NULL,
+    color TEXT DEFAULT '#7aa2f7',
+    is_archived INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS idea_labels (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+    label_id INTEGER NOT NULL REFERENCES labels(id) ON DELETE CASCADE,
+    comment TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+    original_name TEXT DEFAULT '',
+    stored_name TEXT NOT NULL,
+    mime TEXT DEFAULT 'application/octet-stream',
+    size INTEGER DEFAULT 0,
+    caption TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_steps_idea ON steps(idea_id);
+CREATE INDEX IF NOT EXISTS idx_idea_tags_tag ON idea_tags(tag_id);
+CREATE INDEX IF NOT EXISTS idx_idea_labels_idea ON idea_labels(idea_id);
+CREATE INDEX IF NOT EXISTS idx_comments_idea ON comments(idea_id);
+CREATE INDEX IF NOT EXISTS idx_attachments_idea ON attachments(idea_id);

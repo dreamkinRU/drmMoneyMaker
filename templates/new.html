@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Новая идея{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('index') }}">← все идеи</a>
+<section class="panel">
+  <h1>Новая идея</h1>
+  <form method="post" class="stack-form wide">
+    <input name="title" placeholder="Название идеи *" required>
+    <textarea name="summary" rows="3" placeholder="Короткое описание (1–3 предложения)"></textarea>
+    <div class="frow">
+      <select name="type">
+        {% for k, v in types.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+      </select>
+      <input name="category" placeholder="Категория (например: Медиа)">
+      <select name="investment">
+        {% for k, v in invest.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+      </select>
+    </div>
+    <input name="investment_note" placeholder="Что именно вкладываем (инструменты, реклама, закупка)…">
+    <input name="income_forecast" placeholder="Прогноз дохода (например: 30–80 тыс ₽/мес)">
+    <input name="time_to_money" placeholder="Когда первый доход (например: 2–6 недель)">
+    <input name="tags" placeholder="Теги через запятую: удалённо, новичкам, без вложений">
+    <input name="risk" placeholder="Риск 1">
+    <input name="risk" placeholder="Риск 2">
+    <input name="risk" placeholder="Риск 3">
+    <h3 class="sub">Шаги</h3>
+    {% for i in range(1, 7) %}
+    <div class="frow">
+      <input name="step_title" placeholder="Шаг {{ i }}: название">
+      <input class="grow" name="step_content" placeholder="Шаг {{ i }}: подробное описание">
+    </div>
+    {% endfor %}
+    <button type="submit">Создать идею</button>
+  </form>
+</section>
+{% endblock %}

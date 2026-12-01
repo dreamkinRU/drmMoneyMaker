@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}{{ idea.title }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('index') }}">← все идеи</a>
+
+<header class="panel idea-head">
+  <h1>{{ idea.title }}</h1>
+  <div class="badges">
+    <span class="badge">{{ types.get(idea.type, idea.type) }}</span>
+    {% if idea.category %}<span class="badge">{{ idea.category }}</span>{% endif %}
+    <span class="badge invest">{{ invest.get(idea.investment, idea.investment) }}</span>
+    {% for l in current_labels %}<span class="badge" style="border-color:{{ l.color }};color:{{ l.color }}">{{ l.name }}</span>{% endfor %}
+    {% for t in tags %}<span class="badge tag" style="border-color:{{ t.color }}66;color:{{ t.color }}">#{{ t.name }}</span>{% endfor %}
+  </div>
+  <p class="summary">{{ idea.summary }}</p>
+  <div class="meta-grid muted">
+    <div><b>Вложения:</b> {{ invest.get(idea.investment, idea.investment) }}{% if idea.investment_note %} — {{ idea.investment_note }}{% endif %}</div>
+    <div><b>Доход:</b> {{ idea.income_forecast }}</div>
+    <div><b>Первый доход:</b> {{ idea.time_to_money }}</div>
+  </div>
+</header>
+
+<div class="cols">
+  <div class="col-main">
+    {% if idea.risks %}
+    <section class="panel">
+      <h2>Риски</h2>
+      <ul class="risks">
+        {% for r in idea.risks %}<li>{{ r }}</li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <section class="panel">
+      <h2>Пошаговый план</h2>
+      <ol class="steps">
+        {% for s in steps %}
+        <li class="step">
+          <h3>{{ s.title }}</h3>
+          <p>{{ s.content }}</p>
+        </li>
+        {% else %}
+        <li class="muted">Шагов пока нет.</li>
+        {% endfor %}
+      </ol>
+      <form class="inline-form" method="post" action="{{ url_for('add_step', idea_id=idea.id) }}">
+        <input name="title" placeholder="Название шага">
+        <input class="grow" name="content" placeholder="Описание шага">
+        <button type="submit">+ шаг</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Файлы и схемы ({{ attachments|length }})</h2>
+      <div class="atts">
+        {% for a in attachments %}
+        <figure class="att">
+          {% if a.mime.startswith('image/') %}
+          <a href="{{ url_for('uploaded', name=a.stored_name) }}" target="_blank">
+            <img src="{{ url_for('uploaded', name=a.stored_name) }}" alt="{{ a.original_name }}">
+          </a>
+          {% else %}
+          <div class="att-icon">📎</div>
+          {% endif %}
+          <figcaption>
+            <a href="{{ url_for('uploaded', name=a.stored_name) }}" target="_blank">{{ a.original_name }}</a>
+            <span class="muted">{{ (a.size / 1024)|round(1) }} КБ · {{ a.created_at }}</span>
+            {% if a.caption %}<span class="muted">{{ a.caption }}</span>{% endif %}
+            <form method="post" action="{{ url_for('del_attachment', att_id=a.id) }}" class="del">
+              <button type="submit" title="Удалить файл">✕</button>
+            </form>
+          </figcaption>
+        </figure>
+        {% else %}
+        <p class="muted">Файлов пока нет.</p>
+        {% endfor %}
+      </div>
+      <form class="inline-form" method="post" action="{{ url_for('upload', idea_id=idea.id) }}" enctype="multipart/form-data">
+        <input type="file" name="files" multiple required>
+        <input class="grow" name="caption" placeholder="Подпись к файлам (необязательно)">
+        <button type="submit">Загрузить</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Комментарии ({{ comments|length }})</h2>
+      {% for c in comments %}
+      <div class="comment">
+        <div class="muted small">{{ c.created_at }}</div>
+        <p>{{ c.body }}</p>
+      </div>
+      {% else %}
+      <p class="muted">Комментариев пока нет.</p>
+      {% endfor %}
+      <form class="inline-form" method="post" action="{{ url_for('add_comment', idea_id=idea.id) }}">
+        <input class="grow" name="body" placeholder="Комментарий…" required>
+        <button type="submit">Добавить</button>
+      </form>
+    </section>
+  </div>
+
+  <aside class="col-side">
+    <section class="panel">
+      <h2>Метки</h2>
+      <div class="badges">
+        {% for l in current_labels %}
+        <span class="badge" style="border-color:{{ l.color }};color:{{ l.color }}">{{ l.name }}</span>
+        {% else %}
+        <span class="muted">нет меток</span>
+        {% endfor %}
+      </div>
+      <form method="post" action="{{ url_for('add_label', idea_id=idea.id) }}" class="stack-form">
+        <select name="label_id">
+          <option value="">— выбрать метку —</option>
+          {% for l in labels_all %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}
+        </select>
+        <input name="new_label" placeholder="…или новая метка">
+        <input name="comment" placeholder="Комментарий к метке (необязательно)">
+        <button type="submit">Поставить метку</button>
+      </form>
+      {% if labels_hist %}
+      <h3 class="sub">История меток</h3>
+      <ul class="history">
+        {% for h in labels_hist %}
+        <li>
+          <span class="badge" style="border-color:{{ h.color }};color:{{ h.color }}">{{ h.name }}</span>
+          <span class="muted small">{{ h.created_at }}</span>
+          {% if h.comment %}<div class="hcomment">{{ h.comment }}</div>{% endif %}
+          <form method="post" action="{{ url_for('del_label', idea_id=idea.id, il_id=h.il_id) }}" class="del">
+            <button type="submit" title="Убрать запись">✕</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <h2>Теги</h2>
+      <div class="badges">
+        {% for t in tags %}
+        <span class="badge tag" style="border-color:{{ t.color }}66;color:{{ t.color }}">
+          #{{ t.name }}
+          <form method="post" action="{{ url_for('del_tag', idea_id=idea.id, tag_id=t.id) }}" class="del inline">
+            <button type="submit" title="Убрать тег">✕</button>
+          </form>
+        </span>
+        {% else %}
+        <span class="muted">нет тегов</span>
+        {% endfor %}
+      </div>
+      <form class="inline-form" method="post" action="{{ url_for('add_tag', idea_id=idea.id) }}">
+        <input class="grow" name="tag" placeholder="новый тег" required>
+        <button type="submit">+ тег</button>
+      </form>
+    </section>
+
+    <section class="panel danger">
+      <h2>Опасная зона</h2>
+      <form method="post" action="{{ url_for('delete_idea', idea_id=idea.id) }}" onsubmit="return confirm('Удалить идею вместе с файлами?')">
+        <button type="submit" class="btn danger-btn">Удалить идею</button>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}
