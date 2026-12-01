@@ -253,6 +253,8 @@ assert q1("SELECT COUNT(*) FROM sources") == n_src0, "source deleted"
 # orders tab (real exchange feed)
 import scraper as S
 assert 'href="/orders"' in html, "orders tab in header"
+assert html.count('href="/orders"') >= 2, "orders link in header and footer"
+assert "position: fixed" in css and "padding-bottom" in css, "footer always visible"
 r = c.get("/orders")
 assert r.status_code == 200 and "Заказы" in r.get_data(as_text=True), "orders page"
 S.save_orders("ci-test", [{"ext_id": "ci1", "title": "CI тестовый заказ", "url": "https://example.com/o/1",
