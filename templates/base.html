@@ -43,6 +43,7 @@
           <div class="ut-row"><span>Версия</span><b><span id="upd-local">{{ upd_local or "—" }}</span> → <span id="upd-remote">{{ upd_remote or "—" }}</span></b></div>
           <div class="ut-row"><span>Статус</span><b id="upd-status">{% if upd_behind %}новая версия +{{ upd_ahead }}{% else %}актуально{% endif %}</b></div>
           <div class="ut-row"><span class="muted" id="upd-last">{{ upd_last }}</span></div>
+          {% if upd_error %}<div class="ut-row"><span style="color:var(--red)" id="upd-error">{{ upd_error }}</span></div>{% endif %}
           <div class="ut-row muted">Нажмите кнопку — проверит версию и, если есть обновление, запустит update.bat</div>
         </div>
       </div>

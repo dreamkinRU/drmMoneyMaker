@@ -50,7 +50,8 @@ def inject_nav():
     return {"nav_labels": nav_labels, "nav_tags": nav_tags,
             "args_items": args_items, "cur_q": request.args.get("q", ""),
             "upd_behind": upd["behind"], "upd_ahead": upd["ahead"],
-            "upd_local": upd["local"], "upd_remote": upd["remote"], "upd_last": upd["last"]}
+            "upd_local": upd["local"], "upd_remote": upd["remote"], "upd_last": upd["last"],
+            "upd_error": upd["error"]}
 
 
 def get_or_create_tag(conn, name):
@@ -683,10 +684,21 @@ _upd_cache = {"ts": 0.0, "behind": False, "ahead": 0, "local": "", "remote": "",
               "error": "", "last": "ещё не проверялось"}
 
 
+def _upd_log(msg):
+    try:
+        with open(os.path.join(ROOT, "update.log"), "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+    except Exception:
+        pass
+
+
 def _git(*args):
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
-                          timeout=10, stdin=subprocess.DEVNULL, env=env).stdout.strip()
+    p = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
+                       timeout=10, stdin=subprocess.DEVNULL, env=env)
+    if p.returncode != 0:
+        raise RuntimeError((" ".join(args)) + ": " + (p.stderr.strip() or p.stdout.strip())[:160])
+    return p.stdout.strip()
 
 
 _upd_lock = threading.Lock()
@@ -722,8 +734,10 @@ def update_status(force=False):
         st["remote"] = _git("rev-parse", "--short", "origin/main")
         st["ahead"] = int(_git("rev-list", "--count", "HEAD..origin/main") or "0")
         st["behind"] = st["ahead"] > 0
+        st["error"] = ""
     except Exception as e:
-        st["error"] = str(e)[:120]
+        st["error"] = str(e)[:160]
+        _upd_log("status error: " + st["error"])
     _upd_cache.update(st)
     return dict(st)
 
@@ -739,17 +753,27 @@ def no_store_static(resp):
 def update_app():
     ajax = request.headers.get("X-Requested-With") == "fetch"
     launched = False
+    launch_error = ""
     if request.method == "POST":
         st = update_status(force=True)
+        _upd_log("POST /update: local=%s remote=%s ahead=%s behind=%s win32=%s err=%s" % (
+            st["local"], st["remote"], st["ahead"], st["behind"], sys.platform == "win32", st["error"]))
         if st["behind"] and sys.platform == "win32":
-            flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
-            subprocess.Popen(["cmd", "/c", "start", "/b", "/min", "", "update.bat"],
-                             cwd=ROOT, close_fds=True, creationflags=flags)
-            launched = True
-            _upd_cache["last"] = "обновление запущено " + time.strftime("%H:%M:%S")
+            try:
+                flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+                subprocess.Popen(["cmd", "/c", "start", "/b", "/min", "", "update.bat"],
+                                 cwd=ROOT, close_fds=True, creationflags=flags)
+                launched = True
+                _upd_cache["last"] = "обновление запущено " + time.strftime("%H:%M:%S")
+                _upd_log("launched update.bat")
+            except Exception as e:
+                launch_error = str(e)[:160]
+                _upd_cache["last"] = "ошибка запуска: " + launch_error
+                _upd_log("launch error: " + launch_error)
         elif not st["behind"]:
             _upd_cache["last"] = "актуально, проверено " + time.strftime("%H:%M:%S")
         st = update_status()
+        st["launch_error"] = launch_error
         if ajax:
             return jsonify({"st": st, "launched": launched, "win32": sys.platform == "win32"})
         return render_template("update_result.html", st=st, launched=launched)

@@ -226,6 +226,8 @@ r = c.post("/update")
 assert r.status_code == 200 and "актуальна" in r.get_data(as_text=True), "update POST non-ajax returns html page, not raw json"
 r = c.get("/static/app.js")
 assert r.headers.get("Cache-Control") == "no-store", "static no-store"
+ulog = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "update.log"), encoding="utf-8").read()
+assert "POST /update" in ulog, "update.log written"
 assert "upd-form" in js, "ajax update js"
 assert "app.js?v=" in html and "style.css?v=" in html, "static cache-busting by version"
 
