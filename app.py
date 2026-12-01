@@ -728,8 +728,16 @@ def update_status(force=False):
     return dict(st)
 
 
+@app.after_request
+def no_store_static(resp):
+    if request.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @app.route("/update", methods=["GET", "POST"])
 def update_app():
+    ajax = request.headers.get("X-Requested-With") == "fetch"
     launched = False
     if request.method == "POST":
         st = update_status(force=True)
@@ -742,9 +750,12 @@ def update_app():
         elif not st["behind"]:
             _upd_cache["last"] = "актуально, проверено " + time.strftime("%H:%M:%S")
         st = update_status()
-    else:
-        st = update_status(force=True)
-    return jsonify({"st": st, "launched": launched, "win32": sys.platform == "win32"})
+        if ajax:
+            return jsonify({"st": st, "launched": launched, "win32": sys.platform == "win32"})
+        return render_template("update_result.html", st=st, launched=launched)
+    if ajax:
+        return jsonify({"st": update_status(force=True), "launched": False, "win32": sys.platform == "win32"})
+    return redirect(url_for("index"))
 
 
 @app.route("/gallery")
