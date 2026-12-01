@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import uuid
@@ -44,6 +45,7 @@ def inject_nav():
     conn.close()
     args_items = [(k, v) for k, vals in request.args.lists() for v in vals
                   if k not in ("q", "page", "sel")]
+    ensure_upd_thread()
     upd = update_status()
     return {"nav_labels": nav_labels, "nav_tags": nav_tags,
             "args_items": args_items, "cur_q": request.args.get("q", ""),
@@ -682,8 +684,30 @@ _upd_cache = {"ts": 0.0, "behind": False, "ahead": 0, "local": "", "remote": "",
 
 
 def _git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True,
-                          text=True, timeout=20).stdout.strip()
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
+                          timeout=10, stdin=subprocess.DEVNULL, env=env).stdout.strip()
+
+
+_upd_lock = threading.Lock()
+_upd_started = False
+
+
+def _upd_loop():
+    while True:
+        try:
+            update_status(force=True)
+        except Exception:
+            pass
+        time.sleep(300)
+
+
+def ensure_upd_thread():
+    global _upd_started
+    with _upd_lock:
+        if not _upd_started:
+            _upd_started = True
+            threading.Thread(target=_upd_loop, daemon=True).start()
 
 
 def update_status(force=False):
