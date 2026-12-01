@@ -33,7 +33,7 @@ r = c.get(f"/?sel={iid}")
 assert r.status_code == 200 and "iprev" in r.get_data(as_text=True), "sel param preview"
 r = c.get("/?sel=999999")
 assert r.status_code == 200 and "iprev" in r.get_data(as_text=True), "sel fallback to first row"
-assert 'class="brand"' in html and 'class="flip"' in html and "deab" in html, "brand ideab! one baseline"
+assert 'class="brand"' in html and 'class="bi"' in html and 'class="idot"' in html and "deab" in html, "brand ideab! dotless-i baseline"
 assert 'class="hsearch"' in html and 'id="q"' in html, "header search"
 assert 'title="Новая идея"' in html and 'title="Импорт идей (JSON)"' in html and 'title="Экспорт JSON"' in html, "icon badges"
 assert "Редактировать метки" in html and "Редактировать теги" in html, "edit links in header dropdowns"
@@ -67,7 +67,9 @@ assert f"Найдено: {fl_multi} ·" in r.get_data(as_text=True), "multi-sele
 r = c.get("/")
 assert "irow-sub" in r.get_data(as_text=True), "row badges present"
 css = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "static", "style.css"), encoding="utf-8").read()
-assert "::-webkit-scrollbar" in css and "dd-menu::before" in css, "styled scrollbar + hover bridge"
+assert "::-webkit-scrollbar" in css, "styled scrollbar"
+assert "dd:focus-within" not in css, "dropdowns are hover-only"
+assert html.count('class="dd-menu') >= 8, "hover menus: header 2 + filterbar 6"
 assert 'name="type" value="freelance"' in r.get_data(as_text=True), "type checkbox dropdown"
 
 q = "копирайтинг"

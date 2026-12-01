@@ -45,7 +45,12 @@ a:hover { text-decoration: underline; }
 }
 .brand { font-weight: 800; font-size: 21px; color: var(--text); justify-self: start; letter-spacing: .01em; }
 .brand:hover { text-decoration: none; color: var(--text); }
-.brand .flip { display: inline-block; transform: rotate(180deg); position: relative; top: -1px; color: var(--green); }
+.brand .bi { position: relative; color: var(--green); }
+.brand .idot {
+  position: absolute; left: 50%; top: 0.04em;
+  width: 0.15em; height: 0.15em; margin-left: -0.075em;
+  border-radius: 50%; background: var(--green);
+}
 .brand .bang { color: var(--green); }
 
 .hsearch {
@@ -84,7 +89,7 @@ a:hover { text-decoration: underline; }
 .dd { position: relative; }
 .dd-menu {
   display: none;
-  position: absolute; right: 0; top: calc(100% + 8px);
+  position: absolute; right: 0; top: 100%;
   min-width: 210px;
   background: var(--panel-2);
   border: 1px solid var(--border); border-radius: 10px;
@@ -92,8 +97,7 @@ a:hover { text-decoration: underline; }
   box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
   flex-direction: column;
 }
-.dd-menu::before { content: ""; position: absolute; top: -10px; left: 0; right: 0; height: 10px; }
-.dd:hover .dd-menu, .dd:focus-within .dd-menu { display: flex; }
+.dd:hover .dd-menu { display: flex; }
 .tags-menu { min-width: 250px; max-height: 330px; overflow: auto; left: 0; right: auto; }
 .tags-menu .chip { margin: 2px; }
 .dd-menu a {

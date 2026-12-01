@@ -28,7 +28,17 @@
       {% for k, v in automation.items() %}<label class="chip"><input type="checkbox" name="automation" value="{{ k }}" {% if k in f_autos %}checked{% endif %} onchange="applyFilters(this.form)">{{ v }}</label>{% endfor %}
     </div>
   </div>
-  <button type="button" class="txt-btn" id="fbtn-label" data-modal-open="modal-labels">Метка: {{ lbl_name }} ▾</button>
+  <div class="dd">
+    <button type="button" class="txt-btn" id="fbtn-label" data-modal-open="modal-labels">Метка: {{ lbl_name }} ▾</button>
+    <div class="dd-menu">
+      <a href="{{ flt_url(label=None, show_archived='1') }}">Все, включая архив</a>
+      <a href="{{ flt_url(label=None, show_archived=None) }}">Не в архиве</a>
+      <a href="{{ flt_url(label='archived') }}">В архиве</a>
+      {% for l in nav_labels %}<a href="{{ flt_url(label=l.id) }}"><span class="dot" style="background:{{ l.color }}"></span>{{ l.name }}</a>{% endfor %}
+      <div class="dd-sep"></div>
+      <a href="{{ url_for('labels_page') }}">✎ Редактировать метки</a>
+    </div>
+  </div>
   <div class="dd">
     <button type="button" class="txt-btn" id="fbtn-tags">Теги{% if tag_ids %} ({{ tag_ids|length }}){% endif %} ▾</button>
     <div class="dd-menu tags-menu">
