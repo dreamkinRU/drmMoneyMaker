@@ -37,5 +37,8 @@ def init_db():
     ocols = [r["name"] for r in conn.execute("PRAGMA table_info(orders)")]
     if "rejected" not in ocols:
         conn.execute("ALTER TABLE orders ADD COLUMN rejected INTEGER DEFAULT 0")
+    for col, dflt in [("status", "'new'"), ("cat", "''"), ("invest", "''"), ("auto", "''"), ("note", "''")]:
+        if col not in ocols:
+            conn.execute("ALTER TABLE orders ADD COLUMN %s TEXT DEFAULT %s" % (col, dflt))
     conn.commit()
     conn.close()

@@ -174,14 +174,57 @@ def fetch_orders(limit=50):
     raise RuntimeError("; ".join(errors[-6:]))
 
 
+CAT_RULES = [
+    ("IT/разработка", r"python|разработ|сайт|программ|код|api|скрипт|парсер|бот|web|php|javascript|java|telegram|telethon|playwright|selenium|приложени[ея]|backend|frontend|devops|sql|баз[аы] данных"),
+    ("Дизайн", r"дизайн|логотип|figma|баннер|макет|brand|айдентик|иллюстрац"),
+    ("SMM/контент", r"smm|таргет|reels|контент|instagram|insta|посты|соцсет|лента|блогер"),
+    ("Тексты/SEO", r"копирайт|тексты|статьи|контент-план|seo|сео|тексты для|рерайт|редактор"),
+    ("Видео/монтаж", r"видео|монтаж|youtube|ютуб|шортс|video|motion"),
+    ("Доставка/быт", r"достав|курьер|грузоперевоз|переезд|уборка|ремонт|сборка мебели|сантехник|электрик|грузчик"),
+    ("Учёба/репетиторство", r"репетитор|уроки|курс|обучени|школьн|студент|диплом|контрольн"),
+    ("Маркетплейсы", r"wildberries|ozon|ozon|маркетплейс|карточк[а-я]+ товар|wb\b|wildberries"),
+    ("Микрозадачи", r"разметк|аннотац|транскриб|аудио|тестиров|опрос|задач[а-я]+ на толок"),
+]
+AUTO_RULES = [
+    ("auto", r"автомат|бот|скрипт|парсер|автоответ|авто-[а-я]+|без участи|сам [а-я]+ (?:отработа|выполн)|n8n|make\.com|робот"),
+    ("semi", r"шаблон|готовый|простой|типовой|однообразн|регулярн|ежедневн|каждый день"),
+]
+INVEST_RULES = [
+    ("mid", r"вложени|залог|за свой сч[её]т|материалы|свои средства|предоплат[аы] (?:материал|закуп)"),
+    ("low", r"затраты|расходники|проезд|своя техника"),
+]
+
+
+def classify(text):
+    t = (text or "").lower()
+    cat = "другое"
+    for name, rx in CAT_RULES:
+        if re.search(rx, t):
+            cat = name
+            break
+    auto = "manual"
+    for name, rx in AUTO_RULES:
+        if re.search(rx, t):
+            auto = name
+            break
+    invest = "none"
+    for name, rx in INVEST_RULES:
+        if re.search(rx, t):
+            invest = name
+            break
+    return cat, invest, auto
+
+
 def save_orders(source, orders):
     conn = db.get_db()
     new = 0
     for o in orders:
+        cat, invest, auto = classify(o["title"] + " " + o["descr"])
         cur = conn.execute(
-            "INSERT OR IGNORE INTO orders(ext_id, source, title, url, budget, descr, published) "
-            "VALUES(?, ?, ?, ?, ?, ?, ?)",
-            (o["ext_id"], source, o["title"], o["url"], o["budget"], o["descr"], o["published"]))
+            "INSERT OR IGNORE INTO orders(ext_id, source, title, url, budget, descr, published, cat, invest, auto) "
+            "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (o["ext_id"], source, o["title"], o["url"], o["budget"], o["descr"], o["published"],
+             cat, invest, auto))
         new += cur.rowcount
     conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('orders_source', ?)", (source,))
     conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('orders_last_fetch', datetime('now'))")

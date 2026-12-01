@@ -106,6 +106,11 @@ CREATE TABLE IF NOT EXISTS orders (
     published TEXT NOT NULL DEFAULT '',
     fetched_at TEXT NOT NULL DEFAULT (datetime('now')),
     rejected INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'new',
+    cat TEXT DEFAULT '',
+    invest TEXT DEFAULT '',
+    auto TEXT DEFAULT '',
+    note TEXT DEFAULT '',
     UNIQUE(source, ext_id)
 );
 

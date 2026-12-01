@@ -880,6 +880,10 @@ def orders_page():
     src = request.args.get("src", "").strip()
     budget_only = request.args.get("budget") == "1"
     show_rej = request.args.get("rej") == "1"
+    cat = request.args.get("cat", "").strip()
+    invest = request.args.get("invest", "").strip()
+    auto = request.args.get("auto", "").strip()
+    status = request.args.get("status", "").strip()
     conn = db.get_db()
     sql = "SELECT * FROM orders WHERE 1=1"
     params = []
@@ -894,16 +898,33 @@ def orders_page():
         params.append(src)
     if budget_only:
         sql += " AND budget != ''"
-    sql += " ORDER BY fetched_at DESC, id DESC LIMIT 300"
+    if cat:
+        sql += " AND cat = ?"
+        params.append(cat)
+    if invest:
+        sql += " AND invest = ?"
+        params.append(invest)
+    if auto:
+        sql += " AND auto = ?"
+        params.append(auto)
+    if status:
+        sql += " AND status = ?"
+        params.append(status)
+    sql += " ORDER BY CASE WHEN rejected = 0 AND status = 'new' THEN 0 ELSE 1 END, fetched_at DESC, id DESC LIMIT 300"
     rows = conn.execute(sql, params).fetchall()
     srcs = [r["source"] for r in conn.execute(
         "SELECT DISTINCT source FROM orders WHERE source != '' ORDER BY source").fetchall()]
+    cats = [r["cat"] for r in conn.execute(
+        "SELECT DISTINCT cat FROM orders WHERE cat != '' ORDER BY cat").fetchall()]
     n_rej = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 1").fetchone()[0]
+    n_new = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 0 AND status = 'new'").fetchone()[0]
     meta = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
     conn.close()
     return render_template("orders.html", orders=rows, meta=meta, q=q, src=src,
                            budget_only=budget_only, show_rej=show_rej, srcs=srcs,
-                           n_rej=n_rej, act=request.args.get("act", ""))
+                           n_rej=n_rej, n_new=n_new, cats=cats, cat=cat, invest=invest,
+                           auto=auto, status=status, act=request.args.get("act", ""),
+                           invest_opts=INVEST, auto_opts=AUTOMATION)
 
 
 @app.route("/orders/<int:oid>/reject", methods=["POST"])
@@ -922,6 +943,27 @@ def restore_order(oid):
     conn.commit()
     conn.close()
     return redirect(url_for("orders_page", act="restored", rej=1))
+
+
+@app.route("/orders/<int:oid>/view", methods=["POST"])
+def view_order(oid):
+    conn = db.get_db()
+    conn.execute("UPDATE orders SET status = 'viewed' WHERE id = ? AND status = 'new'", (oid,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("orders_page", act="viewed"))
+
+
+@app.route("/orders/<int:oid>/meta", methods=["POST"])
+def order_meta(oid):
+    conn = db.get_db()
+    conn.execute("UPDATE orders SET cat=?, invest=?, auto=?, status=?, note=? WHERE id=?",
+                 (request.form.get("cat", ""), request.form.get("invest", ""),
+                  request.form.get("auto", ""), request.form.get("status", "new"),
+                  request.form.get("note", "")[:500], oid))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("orders_page", act="meta"))
 
 
 @app.route("/orders/refresh", methods=["POST"])

@@ -19,6 +19,8 @@ window.toast = function (msg, type) {
     var act = om.getAttribute("data-act");
     if (act === "rejected") { toast("Заказ отклонён (скрыт из списка)", "warn"); history.replaceState(null, "", location.pathname); }
     if (act === "restored") { toast("Заказ возвращён в список", "ok"); history.replaceState(null, "", location.pathname + "?rej=1"); }
+    if (act === "viewed") { toast("Заказ отмечен прочитанным", "ok"); history.replaceState(null, "", location.pathname); }
+    if (act === "meta") { toast("Полки заказа сохранены", "ok"); history.replaceState(null, "", location.pathname); }
     if (om.getAttribute("data-err")) toast("Заказы: " + om.getAttribute("data-err"), "err");
     else if (om.getAttribute("data-msg")) toast("Заказы: " + om.getAttribute("data-msg"), "ok");
   }
