@@ -24,6 +24,8 @@ PAGES = max(1, math.ceil(TOTAL / 24))
 
 c = A.app.test_client()
 
+r = c.get("/health")
+assert r.status_code == 200 and r.get_data(as_text=True) == "ok", "health endpoint"
 r = c.get("/")
 html = r.get_data(as_text=True)
 assert r.status_code == 200 and f"Найдено: {TOTAL} · страница 1 из {PAGES}" in html, "index"
