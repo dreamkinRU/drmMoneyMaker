@@ -1,10 +1,11 @@
 @echo off
+chcp 65001 >nul
 rem Обновление приложения и перезапуск — одним файлом (Windows).
 rem Запускать из корня клона двойным кликом или: update.bat
 rem   update.bat            — git pull + зависимости + сид БД + перезапуск (python app.py)
 rem   update.bat --docker   — живая версия в контейнере: docker compose up -d --build
 rem Переменная APP_PORT (по умолчанию 8000). Лог: app.log, pid: .app.pid
-setlocal
+setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 set "APP_PORT=%APP_PORT%"
 if "%APP_PORT%"=="" set "APP_PORT=8000"
@@ -31,19 +32,20 @@ timeout /t 1 /nobreak >nul
 
 start /b python app.py > app.log 2>&1
 
-rem health-check (goto только на верхнем уровне, не внутри скобок!)
-set /a i=0
-:wait
-python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%APP_PORT%/', timeout=2).status==200 else 1)" 2>nul
-if %errorlevel%==0 goto ok
-set /a i+=1
-if %i% geq 20 goto fail
-timeout /t 1 /nobreak >nul
-goto wait
-:ok
-powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%%app.py%%'\").ProcessId | Select-Object -First 1" > .app.pid 2>nul
-echo OK: перезапущено -> http://127.0.0.1:%APP_PORT% (лог: app.log)
-exit /b 0
-:fail
-echo ОШИБКА: приложение не поднялось, см. app.log 1>&2
-exit /b 1
+rem health-check без goto/меток (for + delayed expansion)
+set "ok="
+for /l %%i in (1,1,20) do (
+  if not defined ok (
+    python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%APP_PORT%/', timeout=2).status==200 else 1)" 2>nul
+    if !errorlevel!==0 set "ok=1"
+    if not defined ok timeout /t 1 /nobreak >nul
+  )
+)
+if defined ok (
+  powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%%app.py%%'\").ProcessId | Select-Object -First 1" > .app.pid 2>nul
+  echo OK: перезапущено -> http://127.0.0.1:%APP_PORT% (лог: app.log)
+  exit /b 0
+) else (
+  echo ОШИБКА: приложение не поднялось, см. app.log 1>&2
+  exit /b 1
+)
