@@ -5,3 +5,4 @@ data/
 uploads/
 .app.pid
 app.log
+update.log
