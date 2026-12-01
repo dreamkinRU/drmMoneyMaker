@@ -1,13 +1,5 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="panel stats">
-  <span class="badge big">Всего: {{ stats.total }}</span>
-  <a class="badge big link" href="{{ url_for('index', label='archived') }}">В архиве: {{ stats.archived }}</a>
-  {% for r in stats.by_type %}<a class="badge big link" href="{{ url_for('index', type=r.type) }}">{{ types.get(r.type, r.type) }}: {{ r.c }}</a>{% endfor %}
-  {% for r in stats.by_invest %}<a class="badge big link" href="{{ url_for('index', invest=r.investment) }}">{{ invest.get(r.investment, r.investment) }}: {{ r.c }}</a>{% endfor %}
-  {% for r in stats.by_category %}<a class="badge big link" href="{{ url_for('index', category=r.category) }}">{{ r.category }}: {{ r.c }}</a>{% endfor %}
-</section>
-
 <section class="panel filters">
   <form method="get" action="{{ url_for('index') }}">
     <div class="frow">
@@ -25,7 +17,7 @@
         {% for k, v in invest.items() %}<option value="{{ k }}" {% if f_inv == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
       </select>
       <select name="automation">
-        <option value="">Автоматизация: все</option>
+        <option value="">Авто: все</option>
         {% for k, v in automation.items() %}<option value="{{ k }}" {% if f_auto == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
       </select>
       <select name="label">
@@ -39,49 +31,120 @@
         <option value="title" {% if sort == 'title' %}selected{% endif %}>По названию</option>
         <option value="invest" {% if sort == 'invest' %}selected{% endif %}>По вложениям</option>
       </select>
-      <button type="submit">Фильтровать</button>
+      <button type="submit">Найти</button>
       <a class="btn ghost" href="{{ url_for('index') }}">Сброс</a>
     </div>
-    <div class="frow wrap">
-      <span class="muted">Теги:</span>
-      {% for t in tags_all %}
-      <label class="chip"><input type="checkbox" name="tag" value="{{ t.id }}" {% if t.id in tag_ids %}checked{% endif %}><span class="dot" style="background:{{ t.color }}"></span>{{ t.name }}</label>
-      {% endfor %}
-      {% if not tags_all %}<span class="muted">пока нет тегов — <a href="{{ url_for('tags_page') }}">создать</a></span>{% endif %}
-    </div>
+    <details class="tagbox" {% if tag_ids %}open{% endif %}>
+      <summary>Теги{% if tag_ids %} — выбрано: {{ tag_ids|length }}{% endif %}</summary>
+      <div class="frow wrap" style="margin-top:10px">
+        {% for t in tags_all %}
+        <label class="chip"><input type="checkbox" name="tag" value="{{ t.id }}" {% if t.id in tag_ids %}checked{% endif %}><span class="dot" style="background:{{ t.color }}"></span>{{ t.name }}</label>
+        {% else %}
+        <span class="muted">пока нет тегов — <a href="{{ url_for('tags_page') }}">создать</a></span>
+        {% endfor %}
+      </div>
+    </details>
     <div class="frow">
       <label class="chip"><input type="checkbox" name="show_archived" value="1" {% if show_arch %}checked{% endif %}> Показать архивные</label>
+      <span class="muted">Всего идей: {{ stats.total }} · <a href="{{ url_for('index', label='archived') }}">в архиве: {{ stats.archived }}</a></span>
     </div>
   </form>
 </section>
 
-<p class="muted">Найдено: {{ total }} · страница {{ page }} из {{ pages }}</p>
+<div class="layout">
+  <section class="panel ilist">
+    <p class="muted list-head">Найдено: {{ total }} · страница {{ page }} из {{ pages }}</p>
+    {% for idea, tags, labels, sc, sd in ideas %}
+    <a class="irow {% if idea.id == sel_id %}active{% endif %}" href="{{ sel_url(idea.id) }}">
+      <span class="irow-top">
+        <span class="ldot" style="background:{{ labels[0].color if labels else '#3a4457' }}"></span>
+        <b>{{ idea.title }}</b>
+      </span>
+      <span class="irow-sub">
+        <span class="badge">{{ types.get(idea.type, idea.type) }}</span>
+        <span class="badge invest">{{ invest.get(idea.investment, idea.investment) }}</span>
+        <span class="badge auto">{{ automation.get(idea.automation, idea.automation) }}</span>
+        {% for l in labels %}<span class="badge" style="border-color:{{ l.color }};color:{{ l.color }}">{{ l.name }}</span>{% endfor %}
+        {% for t in tags[:3] %}<span class="badge tag" style="border-color:{{ t.color }}66;color:{{ t.color }}">#{{ t.name }}</span>{% endfor %}
+      </span>
+      <span class="irow-meta">{{ sd }}/{{ sc }} шагов{% if idea.income_forecast %} · {{ idea.income_forecast }}{% endif %}</span>
+    </a>
+    {% else %}
+    <p class="muted" style="padding:10px">Ничего не найдено. <a href="{{ url_for('index') }}">Сбросить фильтры</a></p>
+    {% endfor %}
+    {% if pages > 1 %}
+    <nav class="pager inlist">
+      {% if page > 1 %}<a class="btn ghost" href="{{ page_url(page - 1) }}">← назад</a>{% endif %}
+      <span class="muted">стр. {{ page }} / {{ pages }}</span>
+      {% if page < pages %}<a class="btn ghost" href="{{ page_url(page + 1) }}">вперёд →</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
 
-<section class="grid">
-  {% for idea, tags, labels in ideas %}
-  <a class="card" href="{{ url_for('idea', idea_id=idea.id) }}">
-    <h3>{{ idea.title }}</h3>
-    <p class="muted clamp">{{ idea.summary }}</p>
+  <aside class="panel iprev">
+    {% if preview %}
+    {% set p = preview.idea %}
+    <h2><a href="{{ url_for('idea', idea_id=p.id) }}">{{ p.title }}</a></h2>
     <div class="badges">
-      <span class="badge">{{ types.get(idea.type, idea.type) }}</span>
-      {% if idea.category %}<span class="badge">{{ idea.category }}</span>{% endif %}
-      <span class="badge invest">{{ invest.get(idea.investment, idea.investment) }}</span>
-      <span class="badge auto">{{ automation.get(idea.automation, idea.automation) }}</span>
-      {% for l in labels %}<span class="badge" style="border-color:{{ l.color }};color:{{ l.color }}">{{ l.name }}</span>{% endfor %}
-      {% for t in tags %}<span class="badge tag" style="border-color:{{ t.color }}66;color:{{ t.color }}">#{{ t.name }}</span>{% endfor %}
+      <span class="badge">{{ types.get(p.type, p.type) }}</span>
+      {% if p.category %}<span class="badge">{{ p.category }}</span>{% endif %}
+      <span class="badge invest">{{ invest.get(p.investment, p.investment) }}</span>
+      <span class="badge auto">{{ automation.get(p.automation, p.automation) }}</span>
+      {% for l in preview.labels_hist %}<span class="badge" style="border-color:{{ l.color }};color:{{ l.color }}">{{ l.name }}</span>{% endfor %}
+      {% for t in preview.tags %}<span class="badge tag" style="border-color:{{ t.color }}66;color:{{ t.color }}">#{{ t.name }}</span>{% endfor %}
     </div>
-    <div class="meta muted">{{ idea.income_forecast }}{% if idea.time_to_money %} · первый доход: {{ idea.time_to_money }}{% endif %}</div>
-  </a>
-  {% else %}
-  <p class="muted">Ничего не найдено. <a href="{{ url_for('index') }}">Сбросить фильтры</a></p>
-  {% endfor %}
-</section>
+    <div class="iprev-actions">
+      <a class="btn" href="{{ url_for('idea', idea_id=p.id) }}">Открыть полностью →</a>
+      <form method="post" action="{{ url_for('toggle_archive', idea_id=p.id) }}">
+        <button type="submit">{% if preview.is_archived %}↩ Из архива{% else %}🗄 В архив{% endif %}</button>
+      </form>
+    </div>
+    <p class="muted">{{ p.summary }}</p>
+    <div class="meta-grid muted">
+      <div><b>Вложения:</b> {{ invest.get(p.investment, p.investment) }}{% if p.investment_note %} — {{ p.investment_note }}{% endif %}</div>
+      <div><b>Доход:</b> {{ p.income_forecast }}</div>
+      <div><b>Первый доход:</b> {{ p.time_to_money }}</div>
+    </div>
 
-{% if pages > 1 %}
-<nav class="pager">
-  {% if page > 1 %}<a class="btn ghost" href="{{ page_url(page - 1) }}">← назад</a>{% endif %}
-  <span class="muted">стр. {{ page }} / {{ pages }}</span>
-  {% if page < pages %}<a class="btn ghost" href="{{ page_url(page + 1) }}">вперёд →</a>{% endif %}
-</nav>
-{% endif %}
+    <h3 class="sub">План · {{ preview.done }}/{{ preview.total_steps }} выполнено</h3>
+    <ol class="mini-steps">
+      {% for s in preview.steps[:8] %}
+      <li class="{% if s.done %}done{% endif %}">
+        <form method="post" action="{{ url_for('toggle_step', step_id=s.id) }}"><button type="submit" class="check{% if s.done %} on{% endif %}" title="Отметить выполненным">{% if s.done %}✓{% else %}○{% endif %}</button></form>
+        <span class="n">{{ loop.index }}</span>
+        <span class="t">{{ s.title }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% if preview.steps|length > 8 %}<p class="muted small">… и ещё {{ preview.steps|length - 8 }} шагов — на странице идеи</p>{% endif %}
+
+    {% if p.risks %}
+    <h3 class="sub">Риски</h3>
+    <ul class="risks">{% for r in p.risks[:3] %}<li>{{ r }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    {% if preview.attachments %}
+    <h3 class="sub">Вложения</h3>
+    <div class="thumbs">
+      {% for a in preview.attachments %}<a href="{{ url_for('uploaded', name=a.stored_name) }}" target="_blank"><img class="att-img" src="{{ url_for('uploaded', name=a.stored_name) }}" alt="{{ a.original_name }}"></a>{% endfor %}
+    </div>
+    {% endif %}
+
+    {% if preview.labels_hist %}
+    <h3 class="sub">История меток</h3>
+    <ul class="history">
+      {% for l in preview.labels_hist %}
+      <li><span class="badge" style="border-color:{{ l.color }};color:{{ l.color }}">{{ l.name }}</span>
+        <span class="muted small">{{ l.created_at }}</span>
+        {% if l.comment %}<div class="hcomment">«{{ l.comment }}»</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <p class="muted small">Комментариев: {{ preview.comments_n }} · <a href="{{ url_for('idea', idea_id=p.id) }}">всё на странице идеи →</a></p>
+    {% else %}
+    <p class="muted">Список пуст — измените фильтры или <a href="{{ url_for('index') }}">сбросьте их</a>.</p>
+    {% endif %}
+  </aside>
+</div>
 {% endblock %}

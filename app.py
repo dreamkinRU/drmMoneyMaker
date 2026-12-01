@@ -73,6 +73,31 @@ def archived_label_id(conn):
     return get_or_create_label(conn, "В архиве")
 
 
+def preview_data(conn, idea_id):
+    row = conn.execute("SELECT * FROM ideas WHERE id = ?", (idea_id,)).fetchone()
+    if not row:
+        return None
+    item = dict(row)
+    item["risks"] = json.loads(item.get("risks") or "[]")
+    steps = conn.execute("SELECT * FROM steps WHERE idea_id = ? ORDER BY ord, id", (idea_id,)).fetchall()
+    tags = conn.execute(
+        "SELECT t.id, t.name, t.color FROM tags t JOIN idea_tags it ON it.tag_id = t.id "
+        "WHERE it.idea_id = ? ORDER BY t.name", (idea_id,)).fetchall()
+    labels_hist = conn.execute(
+        "SELECT il.id AS il_id, il.comment, il.created_at, l.name, l.color, l.is_archived "
+        "FROM idea_labels il JOIN labels l ON l.id = il.label_id "
+        "WHERE il.idea_id = ? ORDER BY il.created_at DESC, il.id DESC LIMIT 5", (idea_id,)).fetchall()
+    comments_n = conn.execute("SELECT COUNT(*) c FROM comments WHERE idea_id = ?", (idea_id,)).fetchone()["c"]
+    attachments = conn.execute(
+        "SELECT * FROM attachments WHERE idea_id = ? AND mime LIKE 'image/%' "
+        "ORDER BY created_at DESC, id DESC LIMIT 6", (idea_id,)).fetchall()
+    is_archived = any(l["is_archived"] for l in labels_hist)
+    done = sum(1 for s in steps if s["done"])
+    return {"idea": item, "steps": steps, "tags": tags, "labels_hist": labels_hist,
+            "comments_n": comments_n, "attachments": attachments,
+            "is_archived": is_archived, "done": done, "total_steps": len(steps)}
+
+
 @app.route("/")
 def index():
     conn = db.get_db()
@@ -148,7 +173,19 @@ def index():
             "SELECT l.id, l.name, l.color, l.is_archived FROM labels l "
             "JOIN idea_labels il ON il.label_id = l.id WHERE il.idea_id = ? ORDER BY l.name",
             (row["id"],)).fetchall()
-        enriched.append((row, tags, labels))
+        sc = conn.execute("SELECT COUNT(*) c, COALESCE(SUM(done), 0) d FROM steps WHERE idea_id = ?",
+                          (row["id"],)).fetchone()
+        enriched.append((row, tags, labels, sc["c"], sc["d"]))
+
+    sel_arg = args.get("sel", "")
+    page_ids = [r[0]["id"] for r in enriched]
+    sel_id = int(sel_arg) if sel_arg.isdigit() and int(sel_arg) in page_ids else (page_ids[0] if page_ids else None)
+    preview = preview_data(conn, sel_id) if sel_id else None
+
+    def sel_url(iid):
+        items = [(k, v) for k, vals in args.lists() for v in vals if k != "sel"]
+        items.append(("sel", iid))
+        return url_for("index") + "?" + urllib.parse.urlencode(items)
 
     categories = [r["category"] for r in conn.execute(
         "SELECT DISTINCT category FROM ideas WHERE category <> '' ORDER BY category COLLATE NOCASE")]
@@ -185,7 +222,7 @@ def index():
         f_auto=f_auto, f_label=f_label, show_arch=show_arch, sort=sort_key, tag_ids=set(tag_ids),
         categories=categories, tags_all=tags_all, labels_all=labels_all,
         types=TYPES, invest=INVEST, automation=AUTOMATION, stats=stats, page=page, pages=pages,
-        total=total, page_url=page_url)
+        total=total, page_url=page_url, preview=preview, sel_id=sel_id, sel_url=sel_url)
 
 
 @app.route("/idea/<int:idea_id>")
@@ -415,6 +452,17 @@ def move_step(step_id):
         conn.commit()
     conn.close()
     return redirect(url_for("idea", idea_id=idea_id))
+
+
+@app.route("/step/<int:step_id>/toggle", methods=["POST"])
+def toggle_step(step_id):
+    conn = db.get_db()
+    row = conn.execute("SELECT done FROM steps WHERE id = ?", (step_id,)).fetchone()
+    if row:
+        conn.execute("UPDATE steps SET done = ? WHERE id = ?", (0 if row["done"] else 1, step_id))
+        conn.commit()
+    conn.close()
+    return redirect(request.referrer or url_for("index"))
 
 
 @app.route("/idea/<int:idea_id>/upload", methods=["POST"])

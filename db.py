@@ -26,5 +26,8 @@ def init_db():
     cols = [r["name"] for r in conn.execute("PRAGMA table_info(ideas)")]
     if "automation" not in cols:
         conn.execute("ALTER TABLE ideas ADD COLUMN automation TEXT DEFAULT 'manual'")
+    scols = [r["name"] for r in conn.execute("PRAGMA table_info(steps)")]
+    if "done" not in scols:
+        conn.execute("ALTER TABLE steps ADD COLUMN done INTEGER DEFAULT 0")
     conn.commit()
     conn.close()

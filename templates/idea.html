@@ -66,10 +66,11 @@
       <h2>Пошаговый план</h2>
       <ol class="steps">
         {% for s in steps %}
-        <li class="step">
+        <li class="step{% if s.done %} done{% endif %}">
           <h3>{{ s.title }}</h3>
           <p>{{ s.content }}</p>
           <div class="step-tools">
+            <form method="post" action="{{ url_for('toggle_step', step_id=s.id) }}"><button type="submit" class="check{% if s.done %} on{% endif %}" title="Отметить выполненным">{% if s.done %}✓{% else %}○{% endif %}</button></form>
             <form method="post" action="{{ url_for('move_step', step_id=s.id) }}"><input type="hidden" name="dir" value="up"><button type="submit" title="Вверх">↑</button></form>
             <form method="post" action="{{ url_for('move_step', step_id=s.id) }}"><input type="hidden" name="dir" value="down"><button type="submit" title="Вниз">↓</button></form>
             <form method="post" action="{{ url_for('del_step', step_id=s.id) }}" onsubmit="return confirm('Удалить шаг?')"><button type="submit" title="Удалить шаг">✕</button></form>
