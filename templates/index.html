@@ -67,9 +67,15 @@
       <span class="irow-top">
         <span class="ldot" style="background:{{ labels[0].color if labels else '#3a4457' }}"></span>
         <b>{{ idea.title }}</b>
-        <span class="irow-steps">{{ sd }}/{{ sc }}</span>
       </span>
-      <span class="irow-meta">{% if idea.income_forecast %}{{ idea.income_forecast }}{% else %}—{% endif %}</span>
+      <span class="irow-sub">
+        <span class="badge">{{ types.get(idea.type, idea.type) }}</span>
+        <span class="badge invest">{{ invest.get(idea.investment, idea.investment) }}</span>
+        <span class="badge auto">{{ automation.get(idea.automation, idea.automation) }}</span>
+        {% for l in labels %}<span class="badge" style="border-color:{{ l.color }};color:{{ l.color }}">{{ l.name }}</span>{% endfor %}
+        {% for t in tags[:3] %}<span class="badge tag" style="border-color:{{ t.color }}66;color:{{ t.color }}">#{{ t.name }}</span>{% endfor %}
+      </span>
+      <span class="irow-meta">{{ sd }}/{{ sc }} шагов{% if idea.income_forecast %} · {{ idea.income_forecast }}{% endif %}</span>
     </a>
     {% else %}
     <p class="muted" style="padding:10px">Ничего не найдено. <a href="{{ url_for('index') }}">Сбросить фильтры</a></p>
