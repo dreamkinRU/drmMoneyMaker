@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260" viewBox="0 0 720 260" font-family="Arial, sans-serif">
+  <rect width="720" height="260" fill="#141a26"/>
+  <text x="360" y="34" fill="#8b95ab" font-size="14" text-anchor="middle">Воронка арбитража трафика</text>
+  <g text-anchor="middle" font-size="13">
+    <path d="M260,60 L460,60 L430,110 L290,110 Z" fill="#1b2334" stroke="#7aa2f7"/>
+    <text x="360" y="90" fill="#d8dee9">Трафик (клики, CPC)</text>
+    <path d="M290,120 L430,120 L410,165 L310,165 Z" fill="#1b2334" stroke="#5ec8d8"/>
+    <text x="360" y="147" fill="#d8dee9">Лендинг (конверсия в заявку)</text>
+    <path d="M310,175 L410,175 L395,215 L325,215 Z" fill="#1b2334" stroke="#7bc98f"/>
+    <text x="360" y="200" fill="#d8dee9">Лиды → продажи (выплата партнёрки)</text>
+  </g>
+  <text x="360" y="245" fill="#8b95ab" font-size="12" text-anchor="middle">Условие работы: выплата за лид × CR подтверждения − стоимость клика &gt; 0 (ROI &gt; 2 — масштабировать)</text>
+</svg>

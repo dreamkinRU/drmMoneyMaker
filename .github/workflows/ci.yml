@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [vibe/*]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Validate seed JSON
+        run: |
+          python -c "import json, glob; files = sorted(glob.glob('seed/ideas/*.json')); [json.load(open(f, encoding='utf-8')) for f in files]; print(len(files), 'seed JSON valid')"
+      - name: Seed database
+        run: python seed/seed.py
+      - name: Smoke test
+        run: python tests/smoke_test.py
