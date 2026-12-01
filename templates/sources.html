@@ -2,82 +2,101 @@
 {% block title %}Источники{% endblock %}
 {% block content %}
 <section class="panel">
-  <h1>Источники ({{ total }})</h1>
-  <p class="muted">
-    Реестр площадок для monitoring базы: биржи, доски, тендеры, вакансии, маркетплейсы, микрозадачи, TG-каналы.
-    Источники с галочкой «активен» участвуют в автоподтяжке вкладки <a href="{{ url_for('orders_page') }}">Заказы</a>.
-    Обновление приложения — <b>update.bat</b> или кнопкой ⟳ в шапке.
-  </p>
-  <form class="inline-form" method="post" action="{{ url_for('sources_page') }}" id="src-add">
-    <input name="name" id="src-name" placeholder="Название" required style="width:220px">
-    <input name="url" id="src-url" placeholder="https://…" required style="width:300px">
-    <input name="note" id="src-note" placeholder="Заметка (что брать)" style="width:240px">
-    <select name="kind" id="src-kind" style="width:150px">
-      <option value="">— тип —</option>
-      {% for k in src_kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
-    </select>
-    <label class="muted"><input type="checkbox" name="active" id="src-active"> активен</label>
-    <button type="submit" id="src-submit">Добавить</button>
-    <button type="button" id="src-cancel" class="btn" style="display:none" onclick="resetSrcForm()">Отмена</button>
-  </form>
+  <div class="src-head">
+    <div>
+      <h1 style="margin:0">Реестр источников <span class="muted small">({{ total }} по фильтру · {{ stats.total }} всего)</span></h1>
+      <p class="muted small" style="margin:4px 0 0">
+        Управление источниками данных. Активные источники участвуют в автоподтяжке вкладки
+        <a href="{{ url_for('orders_page') }}">Заказы</a>. Обновление приложения — кнопка ⟳ в шапке.
+      </p>
+    </div>
+    <form class="inline-form" method="post" action="{{ url_for('sources_page') }}" id="src-add" style="margin:0">
+      <input name="name" id="src-name" placeholder="Название" required style="width:200px">
+      <input name="url" id="src-url" placeholder="https://…" required style="width:260px">
+      <select name="kind" id="src-kind" style="width:140px">
+        <option value="">— тип —</option>
+        {% for k in src_kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
+      </select>
+      <input name="note" id="src-note" placeholder="Заметка" style="width:180px">
+      <label class="muted small"><input type="checkbox" name="active" id="src-active"> активен</label>
+      <button type="submit" id="src-submit">+ Добавить</button>
+      <button type="button" id="src-cancel" class="btn ghost" style="display:none" onclick="resetSrcForm()">Отмена</button>
+    </form>
+  </div>
 
-  <form class="inline-form" method="get" action="{{ url_for('sources_page') }}" style="margin-top:12px">
-    <input name="q" value="{{ q }}" placeholder="Поиск по имени/URL/заметке…" style="width:240px">
-    <select name="kind" style="width:150px">
+  <div class="src-stats">
+    <div class="stat"><span class="stat-n">{{ stats.total }}</span><span class="stat-l">всего</span></div>
+    <div class="stat"><span class="stat-n" style="color:var(--green)">{{ stats.active }}</span><span class="stat-l">активных</span></div>
+    <div class="stat"><span class="stat-n" style="color:var(--accent)">{{ stats.checked }}</span><span class="stat-l">проверено</span></div>
+    <div class="stat"><span class="stat-n" style="color:var(--red)">{{ stats.unchecked }}</span><span class="stat-l">не проверено</span></div>
+    {% for k, c in kind_stats.items() %}
+    <div class="stat"><span class="stat-n">{{ c }}</span><span class="stat-l">{{ k }}</span></div>
+    {% endfor %}
+  </div>
+
+  <form class="inline-form src-filters" method="get" action="{{ url_for('sources_page') }}">
+    <input name="q" value="{{ q }}" placeholder="Поиск: имя / URL / заметка…" style="width:240px">
+    <select name="kind">
       <option value="">все типы</option>
-      {% for k in kinds %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ k }}</option>{% endfor %}
+      {% for k in kinds %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ k }} ({{ kind_stats.get(k, 0) }})</option>{% endfor %}
     </select>
-    <select name="checked" style="width:150px">
+    <select name="checked">
       <option value="">проверка: любая</option>
       <option value="yes" {% if checked == 'yes' %}selected{% endif %}>проверенные</option>
       <option value="no" {% if checked == 'no' %}selected{% endif %}>непроверенные</option>
     </select>
-    <select name="active" style="width:150px">
+    <select name="active">
       <option value="">активность: любая</option>
       <option value="yes" {% if active == 'yes' %}selected{% endif %}>активные</option>
       <option value="no" {% if active == 'no' %}selected{% endif %}>неактивные</option>
     </select>
-    <button type="submit">Фильтр</button>
-    {% if q or kind or checked or active %}<a class="txt-btn" href="{{ url_for('sources_page') }}">Сброс</a>{% endif %}
-  </form>
-
-  <form class="inline-form" method="post" action="{{ url_for('sources_settings') }}" style="margin-top:8px">
-    <span class="muted">Вид:</span>
-    <label class="muted"><input type="checkbox" name="compact" {% if meta.get('src_compact') == '1' %}checked{% endif %} onchange="this.form.submit()"> компактно</label>
-    {% set cols = meta.get('src_cols', 'url,note,checked,active,actions').split(',') %}
-    {% for c, label in [('url', 'URL'), ('note', 'Заметка'), ('checked', 'Проверен'), ('active', 'Активен'), ('actions', 'Действия')] %}
-      <label class="muted"><input type="checkbox" name="cols" value="{{ c }}" {% if c in cols %}checked{% endif %} onchange="this.form.submit()"> {{ label }}</label>
+    <button type="submit">Применить</button>
+    {% if q or kind or checked or active %}<a class="txt-btn" href="{{ url_for('sources_page') }}">Сброс ✕</a>{% endif %}
+    <span style="flex:1"></span>
+    <label class="muted small"><input type="checkbox" name="compact" form="src-settings-form" {% if meta.get('src_compact') == '1' %}checked{% endif %} onchange="document.getElementById('src-settings-form').submit()"> компактно</label>
+    <label class="muted small">строк на стр:
+      <select name="per_page" form="src-settings-form" onchange="document.getElementById('src-settings-form').submit()">
+        {% for pp in [25, 50, 100, 500] %}<option value="{{ pp }}" {% if per_page == pp %}selected{% endif %}>{{ pp }}</option>{% endfor %}
+      </select>
+    </label>
+    {% set cols = meta.get('src_cols', 'kind,url,note,checked,active,actions').split(',') %}
+    {% for c, label in [('url', 'URL'), ('note', 'Заметка'), ('kind', 'Тип'), ('checked', 'Проверен'), ('active', 'Активен'), ('actions', 'Действия')] %}
+      <label class="muted small"><input type="checkbox" name="cols" value="{{ c }}" form="src-settings-form" {% if c in cols %}checked{% endif %} onchange="document.getElementById('src-settings-form').submit()"> {{ label }}</label>
     {% endfor %}
   </form>
+  <form id="src-settings-form" method="post" action="{{ url_for('sources_settings') }}" style="display:none"></form>
 
-  <table class="table {% if meta.get('src_compact') == '1' %}compact{% endif %}" style="margin-top:12px">
+  <table class="table src-table {% if meta.get('src_compact') == '1' %}compact{% endif %}">
     <thead><tr>
-      <th>Источник</th>
+      {% macro th(col, label) %}
+        <th class="th-sort {% if sort == col %}sorted{% endif %}">
+          <a href="{{ url_for('sources_page', q=q, kind=kind, checked=checked, active=active, sort=col, dir=('desc' if sort == col and order == 'asc' else 'asc')) }}">{{ label }}{% if sort == col %} {{ '▾' if order == 'desc' else '▴' }}{% endif %}</a>
+        </th>
+      {% endmacro %}
+      {{ th('name', 'Источник') }}
+      {% if 'kind' in cols %}{{ th('kind', 'Тип') }}{% endif %}
       {% if 'url' in cols %}<th>URL</th>{% endif %}
       {% if 'note' in cols %}<th>Заметка</th>{% endif %}
-      {% if 'checked' in cols %}<th>Проверен</th>{% endif %}
-      {% if 'active' in cols %}<th>Активен</th>{% endif %}
+      {% if 'checked' in cols %}{{ th('checked', 'Проверен') }}{% endif %}
+      {% if 'active' in cols %}{{ th('active', 'Активен') }}{% endif %}
       {% if 'actions' in cols %}<th></th>{% endif %}
     </tr></thead>
     <tbody>
     {% for s in sources %}
       <tr>
-        <td><b>{{ s.name }}</b>{% if s.kind %}<div class="muted small">{{ s.kind }}</div>{% endif %}</td>
-        {% if 'url' in cols %}<td><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.url }}</a></td>{% endif %}
+        <td><b>{{ s.name }}</b><div class="muted small">{{ s.created_at[:16] }}</div></td>
+        {% if 'kind' in cols %}<td>{% if s.kind %}<span class="badge">{{ s.kind }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>{% endif %}
+        {% if 'url' in cols %}<td class="src-url"><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.url }}</a></td>{% endif %}
         {% if 'note' in cols %}<td class="muted">{{ s.note }}</td>{% endif %}
-        {% if 'checked' in cols %}<td>
-          {% if s.last_checked %}<span class="muted small">{{ s.last_checked }}</span>{% else %}<span class="muted small">—</span>{% endif %}
-        </td>{% endif %}
+        {% if 'checked' in cols %}<td>{% if s.last_checked %}<span class="badge ok">{{ s.last_checked[:16] }}</span>{% else %}<span class="badge warn">не проверен</span>{% endif %}</td>{% endif %}
         {% if 'active' in cols %}<td>
           <form method="post" action="{{ url_for('toggle_source', src_id=s.id) }}" class="inline-form" style="margin:0">
-            <button type="submit" class="btn {% if s.active %}ok-btn{% endif %}" title="Вкл/выкл автоподтяжку заказов">{{ "✓" if s.active else "—" }}</button>
+            <button type="submit" class="badge toggle {% if s.active %}on{% endif %}">{{ "АКТИВЕН" if s.active else "выкл" }}</button>
           </form>
         </td>{% endif %}
-        {% if 'actions' in cols %}<td>
-          <form class="inline-form" method="post" action="{{ url_for('check_source', src_id=s.id) }}" style="margin:0">
-            <button type="submit" title="Отметить просмотренным">✓</button>
-          </form>
-          <button type="button" class="btn" title="Редактировать"
+        {% if 'actions' in cols %}<td class="src-actions">
+          <form class="inline-form" method="post" action="{{ url_for('check_source', src_id=s.id) }}" style="margin:0"><button type="submit" class="btn ghost" title="Отметить проверенным">✓</button></form>
+          <button type="button" class="btn ghost" title="Редактировать"
                   onclick="editSrc({{ s.id }}, {{ s.name|tojson }}, {{ s.url|tojson }}, {{ s.note|tojson }}, {{ s.kind|tojson }}, {{ 1 if s.active else 0 }})">✎</button>
           <form method="post" action="{{ url_for('delete_source', src_id=s.id) }}" class="inline-form" style="margin:0" onsubmit="return confirm('Удалить источник?')">
             <button type="submit" class="btn danger-btn">✕</button>
@@ -85,10 +104,18 @@
         </td>{% endif %}
       </tr>
     {% else %}
-      <tr><td colspan="6" class="muted">Нет источников по фильтру.</td></tr>
+      <tr><td colspan="8" class="muted">Нет источников по фильтру.</td></tr>
     {% endfor %}
     </tbody>
   </table>
+
+  {% if pages > 1 %}
+  <div class="pagination">
+    {% if page > 1 %}<a class="txt-btn" href="{{ url_for('sources_page', q=q, kind=kind, checked=checked, active=active, sort=sort, dir=order, page=page-1) }}">← назад</a>{% endif %}
+    <span class="muted small">стр. {{ page }} из {{ pages }}</span>
+    {% if page < pages %}<a class="txt-btn" href="{{ url_for('sources_page', q=q, kind=kind, checked=checked, active=active, sort=sort, dir=order, page=page+1) }}">вперёд →</a>{% endif %}
+  </div>
+  {% endif %}
 </section>
 <script>
 function editSrc(id, name, url, note, kind, active) {
@@ -107,7 +134,7 @@ function resetSrcForm() {
   var f = document.getElementById("src-add");
   f.action = "{{ url_for('sources_page') }}";
   f.reset();
-  document.getElementById("src-submit").textContent = "Добавить";
+  document.getElementById("src-submit").textContent = "+ Добавить";
   document.getElementById("src-cancel").style.display = "none";
 }
 </script>

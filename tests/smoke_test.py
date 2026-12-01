@@ -281,6 +281,13 @@ assert q1("SELECT v FROM kv WHERE k = 'src_cols'") == "url,actions", "cols saved
 r = c.post(f"/sources/{sid}/delete")
 assert r.status_code == 302
 assert q1("SELECT COUNT(*) FROM sources") == n_src0, "source deleted"
+r = c.get("/sources")
+shtml = r.get_data(as_text=True)
+assert 'src-stats' in shtml and 'pagination' in shtml, "corporate sources panel: stats + pagination"
+r = c.get("/sources?sort=name&dir=desc")
+assert r.status_code == 200 and 'th-sort sorted' in r.get_data(as_text=True), "sortable columns"
+r = c.get("/sources?page=2")
+assert r.status_code == 200 and "стр. 2 из" in r.get_data(as_text=True), "pagination page 2"
 
 # orders tab (real exchange feed)
 import scraper as S
