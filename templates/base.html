@@ -8,7 +8,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{{ url_for('index') }}" title="ideab! — на главную, сбросить фильтры"><span class="bi">ı<i class="idot"></i></span>deab<span class="bang">!</span></a>
+    <a class="brand" href="{{ url_for('index') }}" title="ideab! — на главную, сбросить фильтры"><svg class="logo" viewBox="0 0 100 28" role="img" aria-label="ideab!"><circle class="g" cx="6" cy="4.6" r="3"/><rect class="g" x="3.4" y="10.5" width="5.2" height="11.5" rx="2.6"/><text x="14" y="22" font-size="22">deab<tspan class="g">!</tspan></text></svg></a>
     <form class="hsearch" method="get" action="{{ url_for('index') }}">
       {% for k, v in args_items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>

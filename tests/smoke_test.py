@@ -33,7 +33,7 @@ r = c.get(f"/?sel={iid}")
 assert r.status_code == 200 and "iprev" in r.get_data(as_text=True), "sel param preview"
 r = c.get("/?sel=999999")
 assert r.status_code == 200 and "iprev" in r.get_data(as_text=True), "sel fallback to first row"
-assert 'class="brand"' in html and 'class="bi"' in html and 'class="idot"' in html and "deab" in html, "brand ideab! dotless-i baseline"
+assert 'class="logo"' in html and 'aria-label="ideab!"' in html and 'class="g"' in html, "brand svg logo"
 assert 'class="hsearch"' in html and 'id="q"' in html, "header search"
 assert 'title="Новая идея"' in html and 'title="Импорт идей (JSON)"' in html and 'title="Экспорт JSON"' in html, "icon badges"
 assert "Редактировать метки" in html and "Редактировать теги" in html, "edit links in header dropdowns"
