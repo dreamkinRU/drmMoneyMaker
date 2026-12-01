@@ -3,7 +3,6 @@ chcp 65001 >nul
 rem Обновление приложения и перезапуск — одним файлом (Windows).
 rem Запускать из корня клона двойным кликом или: update.bat
 rem   update.bat            — git pull + зависимости + сид БД + перезапуск (python app.py)
-rem   update.bat --docker   — живая версия в контейнере: docker compose up -d --build
 rem Переменная APP_PORT (по умолчанию 8000). Лог: app.log, pid: .app.pid
 setlocal EnableDelayedExpansion
 cd /d "%~dp0"
@@ -15,12 +14,6 @@ git checkout main 2>nul
 git pull --ff-only origin main || exit /b 1
 python -m pip install -q -r requirements.txt || exit /b 1
 python seed\seed.py || exit /b 1
-
-if /i "%~1"=="--docker" (
-  docker compose up -d --build
-  echo OK (docker): http://127.0.0.1:%APP_PORT%
-  exit /b 0
-)
 
 rem Остановить работающий экземпляр: сначала по pid-файлу, затем по командной строке app.py
 if exist .app.pid (

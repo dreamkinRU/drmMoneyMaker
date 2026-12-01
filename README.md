@@ -11,14 +11,6 @@ python seed\seed.py
 python app.py              REM http://127.0.0.1:8000
 ```
 
-**Linux/macOS (bash):**
-```bash
-python3 -m venv .venv && source .venv/bin/activate   # опционально
-pip install -r requirements.txt
-python seed/seed.py        # залить 80 идей из seed/ideas/*.json в БД (идемпотентно)
-python app.py              # http://127.0.0.1:8000
-```
-
 Сервер слушает только `127.0.0.1` (loopback) — снаружи не видно, авторизация не нужна.
 
 ## Как организованы данные (и почему так)
@@ -26,7 +18,7 @@ python app.py              # http://127.0.0.1:8000
 Выбор: **SQLite-файл + файлы на диске**. Альтернативы рассмотрены ниже.
 
 ```
-money-ideas/
+drmMoneyMaker/
 ├── app.py                  # Flask-приложение: маршруты, фильтры, загрузка файлов
 ├── db.py                   # подключение к БД, пути
 ├── schema.sql              # схема БД
@@ -58,17 +50,13 @@ money-ideas/
 | `comments` | свободные комментарии к идее |
 | `attachments` | метаданные прикреплённых файлов (сам файл — в `uploads/`) |
 
-## Обновление и перезапуск одним файлом
+## Обновление и перезапуск одним файлом (Windows)
 
-```bash
-Windows: `update.bat` / `update.bat --docker`
-Linux/macOS: `./update.sh` / `./update.sh --docker`
-
-  git pull + pip install + сид БД + перезапуск (http://127.0.0.1:8000, pid в .app.pid, лог app.log)
-  --docker — живая версия в контейнере: docker compose up -d --build
-
-Остановка локального процесса: Windows — `taskkill /F /PID <pid из .app.pid>`; Linux — `kill $(cat .app.pid)`
+```bat
+update.bat
 ```
+ git pull + pip install + сид БД + перезапуск (http://127.0.0.1:8000, pid в .app.pid, лог app.log).
+Остановка: `taskkill /F /PID <pid из .app.pid>`
 
 ## Возможности интерфейса
 
@@ -88,23 +76,6 @@ Linux/macOS: `./update.sh` / `./update.sh --docker`
 ## Безопасность
 
 Приложение слушает `127.0.0.1:8000` — только локальный доступ. Загрузка файлов ограничена расширениями и размером 25 МБ; отдача файлов — только из `uploads/` по имени вида `<uuid32>.<ext>` (проверка регуляркой, защита от path traversal).
-
-## Живая версия на своём сервере (VPS) — Docker
-
-«Живое» приложение (фильтры, метки, загрузка файлов, своя БД) работает только там, где есть Python-процесс.
-На своём VPS поднимется одной командой (деплой делает владелец аккаунта со своей машины):
-
-```bash
-git clone https://github.com/dreamkinRU/drmMoneyMaker.git && cd drmMoneyMaker
-docker compose up -d --build
-# приложение: http://<ip-сервера>:8000   (БД и файлы — в ./data и ./uploads, переживают перезапуски)
-```
-
-За доменом и HTTPS — nginx + certbot, пример конфига: `nginx.conf.example`
-(проксирует 443 → 127.0.0.1:8000, лимит загрузки 30 МБ под наш лимит 25 МБ).
-
-Локально без Docker: Windows — `python seed\seed.py` + `python app.py`; Linux — `python seed/seed.py && python app.py` → http://127.0.0.1:8000
-(по умолчанию слушает только loopback; `HOST`/`PORT` можно переопределить переменными окружения — см. `app.py`).
 
 ## Дальнейшие идеи развития
 
