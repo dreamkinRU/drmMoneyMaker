@@ -65,7 +65,9 @@ fl_multi = q1("SELECT COUNT(*) FROM ideas WHERE type IN ('freelance','business')
 r = c.get("/?type=freelance&type=business")
 assert f"Найдено: {fl_multi} ·" in r.get_data(as_text=True), "multi-select type"
 r = c.get("/")
-assert "irow-sub" not in r.get_data(as_text=True), "no duplicate badges in list rows"
+assert "irow-sub" in r.get_data(as_text=True), "row badges present"
+css = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "static", "style.css"), encoding="utf-8").read()
+assert "::-webkit-scrollbar" in css and "dd-menu::before" in css, "styled scrollbar + hover bridge"
 assert 'name="type" value="freelance"' in r.get_data(as_text=True), "type checkbox dropdown"
 
 q = "копирайтинг"
