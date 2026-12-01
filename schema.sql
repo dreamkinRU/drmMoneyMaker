@@ -86,6 +86,8 @@ CREATE TABLE IF NOT EXISTS sources (
     name TEXT NOT NULL,
     url TEXT UNIQUE NOT NULL,
     note TEXT DEFAULT '',
+    kind TEXT DEFAULT '',
+    active INTEGER DEFAULT 0,
     last_checked TEXT,
     created_at TEXT DEFAULT (datetime('now'))
 );
@@ -103,6 +105,7 @@ CREATE TABLE IF NOT EXISTS orders (
     descr TEXT NOT NULL DEFAULT '',
     published TEXT NOT NULL DEFAULT '',
     fetched_at TEXT NOT NULL DEFAULT (datetime('now')),
+    rejected INTEGER DEFAULT 0,
     UNIQUE(source, ext_id)
 );
 

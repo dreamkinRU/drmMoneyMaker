@@ -124,25 +124,54 @@ def parse_tg_channel(html, base, limit=40):
     return out
 
 
+def _base_of(url):
+    m = re.match(r"(https?://[^/]+)", url)
+    return m.group(1) if m else url
+
+
+def detect_kind(url, kind=""):
+    if kind == "tg-канал" or "t.me/s/" in url:
+        return "tg"
+    if url.endswith(".xml") or "/rss" in url:
+        return "rss"
+    if "/tasks" in url:
+        return "tasks"
+    return "rss"
+
+
+def db_sources():
+    conn = db.get_db()
+    rows = conn.execute("SELECT name, url, kind FROM sources WHERE active = 1 ORDER BY name").fetchall()
+    conn.close()
+    return [(r["name"], r["url"], detect_kind(r["url"], r["kind"]), _base_of(r["url"])) for r in rows]
+
+
+def _parse_by(kind, data, base, limit):
+    if kind == "rss":
+        return parse_rss(data, limit)
+    if kind == "tg":
+        return parse_tg_channel(data.decode("utf-8", "replace"), base, limit)
+    return parse_tasks_html(data.decode("utf-8", "replace"), base, limit)
+
+
 def fetch_orders(limit=50):
     errors = []
-    for name, url, kind, base in SOURCES:
-        try:
-            req = urllib.request.Request(url, headers=UA)
-            with urllib.request.urlopen(req, timeout=25) as r:
-                data = r.read()
-            if kind == "rss":
-                orders = parse_rss(data, limit)
-            elif kind == "tg":
-                orders = parse_tg_channel(data.decode("utf-8", "replace"), base, limit)
-            else:
-                orders = parse_tasks_html(data.decode("utf-8", "replace"), base, limit)
-            if orders:
-                return name, orders
+    candidates = db_sources() + [(n, u, k, b) for n, u, k, b in SOURCES]
+    for name, url, kind, base in candidates:
+        for k in dict.fromkeys([kind, "rss", "tg", "tasks"]):
+            try:
+                req = urllib.request.Request(url, headers=UA)
+                with urllib.request.urlopen(req, timeout=25) as r:
+                    data = r.read()
+                orders = _parse_by(k, data, base, limit)
+                if orders:
+                    return name, orders
+            except Exception as e:
+                errors.append("%s: %s" % (name, str(e)[:80]))
+                break
+        else:
             errors.append("%s: пусто" % name)
-        except Exception as e:
-            errors.append("%s: %s" % (name, str(e)[:100]))
-    raise RuntimeError("; ".join(errors))
+    raise RuntimeError("; ".join(errors[-6:]))
 
 
 def save_orders(source, orders):

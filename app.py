@@ -646,6 +646,10 @@ def delete_label(label_id):
     return redirect(url_for("labels_page"))
 
 
+SRC_KINDS = ["биржа", "доска", "вакансии", "тендер", "маркетплейс",
+             "микрозадачи", "цифровые товары", "tg-канал", "агрегатор"]
+
+
 @app.route("/sources", methods=["GET", "POST"])
 def sources_page():
     conn = db.get_db()
@@ -653,15 +657,77 @@ def sources_page():
         name = request.form.get("name", "").strip()
         url = request.form.get("url", "").strip()
         note = request.form.get("note", "").strip()
+        kind = request.form.get("kind", "").strip()
+        active = 1 if request.form.get("active") else 0
         if name and url:
-            conn.execute("INSERT OR IGNORE INTO sources(name, url, note) VALUES(?, ?, ?)",
-                         (name, url, note))
+            conn.execute("INSERT OR IGNORE INTO sources(name, url, note, kind, active) VALUES(?, ?, ?, ?, ?)",
+                         (name, url, note, kind, active))
             conn.commit()
         conn.close()
         return redirect(url_for("sources_page"))
-    rows = conn.execute("SELECT * FROM sources ORDER BY name COLLATE NOCASE").fetchall()
+    q = request.args.get("q", "").strip()
+    kind = request.args.get("kind", "").strip()
+    checked = request.args.get("checked", "")
+    active = request.args.get("active", "")
+    sql = "SELECT * FROM sources WHERE 1=1"
+    params = []
+    if q:
+        sql += " AND (ulower(name) LIKE ? OR ulower(url) LIKE ? OR ulower(note) LIKE ?)"
+        like = "%" + q.lower() + "%"
+        params += [like, like, like]
+    if kind:
+        sql += " AND kind = ?"
+        params.append(kind)
+    if checked == "yes":
+        sql += " AND last_checked IS NOT NULL"
+    elif checked == "no":
+        sql += " AND last_checked IS NULL"
+    if active == "yes":
+        sql += " AND active = 1"
+    elif active == "no":
+        sql += " AND active = 0"
+    sql += " ORDER BY name COLLATE NOCASE"
+    rows = conn.execute(sql, params).fetchall()
+    kinds = [r["kind"] for r in conn.execute(
+        "SELECT DISTINCT kind FROM sources WHERE kind != '' ORDER BY kind").fetchall()]
+    meta = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
     conn.close()
-    return render_template("sources.html", sources=rows)
+    return render_template("sources.html", sources=rows, kinds=kinds, src_kinds=SRC_KINDS,
+                           q=q, kind=kind, checked=checked, active=active, meta=meta,
+                           total=len(rows))
+
+
+@app.route("/sources/<int:src_id>/edit", methods=["POST"])
+def edit_source(src_id):
+    conn = db.get_db()
+    conn.execute("UPDATE sources SET name=?, url=?, note=?, kind=?, active=? WHERE id=?",
+                 (request.form.get("name", "").strip(), request.form.get("url", "").strip(),
+                  request.form.get("note", "").strip(), request.form.get("kind", "").strip(),
+                  1 if request.form.get("active") else 0, src_id))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("sources_page"))
+
+
+@app.route("/sources/<int:src_id>/toggle", methods=["POST"])
+def toggle_source(src_id):
+    conn = db.get_db()
+    conn.execute("UPDATE sources SET active = 1 - active WHERE id = ?", (src_id,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("sources_page"))
+
+
+@app.route("/sources/settings", methods=["POST"])
+def sources_settings():
+    compact = 1 if request.form.get("compact") else 0
+    cols = request.form.getlist("cols")
+    conn = db.get_db()
+    conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('src_compact', ?)", (str(compact),))
+    conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('src_cols', ?)", (",".join(cols),))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("sources_page"))
 
 
 @app.route("/sources/<int:src_id>/check", methods=["POST"])
@@ -811,19 +877,51 @@ def update_app():
 @app.route("/orders")
 def orders_page():
     q = request.args.get("q", "").strip()
+    src = request.args.get("src", "").strip()
+    budget_only = request.args.get("budget") == "1"
+    show_rej = request.args.get("rej") == "1"
     conn = db.get_db()
+    sql = "SELECT * FROM orders WHERE 1=1"
+    params = []
+    if not show_rej:
+        sql += " AND rejected = 0"
     if q:
+        sql += " AND (ulower(title) LIKE ? OR ulower(descr) LIKE ?)"
         like = "%" + q.lower() + "%"
-        rows = conn.execute(
-            "SELECT * FROM orders WHERE ulower(title) LIKE ? OR ulower(descr) LIKE ? "
-            "ORDER BY fetched_at DESC, id DESC LIMIT 300",
-            (like, like)).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT * FROM orders ORDER BY fetched_at DESC, id DESC LIMIT 300").fetchall()
+        params += [like, like]
+    if src:
+        sql += " AND source = ?"
+        params.append(src)
+    if budget_only:
+        sql += " AND budget != ''"
+    sql += " ORDER BY fetched_at DESC, id DESC LIMIT 300"
+    rows = conn.execute(sql, params).fetchall()
+    srcs = [r["source"] for r in conn.execute(
+        "SELECT DISTINCT source FROM orders WHERE source != '' ORDER BY source").fetchall()]
+    n_rej = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 1").fetchone()[0]
     meta = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
     conn.close()
-    return render_template("orders.html", orders=rows, meta=meta, q=q)
+    return render_template("orders.html", orders=rows, meta=meta, q=q, src=src,
+                           budget_only=budget_only, show_rej=show_rej, srcs=srcs,
+                           n_rej=n_rej, act=request.args.get("act", ""))
+
+
+@app.route("/orders/<int:oid>/reject", methods=["POST"])
+def reject_order(oid):
+    conn = db.get_db()
+    conn.execute("UPDATE orders SET rejected = 1 WHERE id = ?", (oid,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("orders_page", act="rejected"))
+
+
+@app.route("/orders/<int:oid>/restore", methods=["POST"])
+def restore_order(oid):
+    conn = db.get_db()
+    conn.execute("UPDATE orders SET rejected = 0 WHERE id = ?", (oid,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("orders_page", act="restored", rej=1))
 
 
 @app.route("/orders/refresh", methods=["POST"])

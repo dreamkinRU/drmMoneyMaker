@@ -194,6 +194,11 @@ a:hover { text-decoration: underline; }
 .toast.warn { border-left-color: var(--accent); }
 .toast.err { border-left-color: var(--red); }
 
+.table.compact td, .table.compact th { padding: 4px 8px; font-size: 13px; }
+.rejected-row td { opacity: .45; text-decoration: line-through; }
+.rejected-row td:last-child { text-decoration: none; opacity: 1; }
+.ok-btn { color: var(--green); border-color: var(--green); }
+
 .panel {
   background: var(--panel);
   border: 1px solid var(--border);

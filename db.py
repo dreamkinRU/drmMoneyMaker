@@ -29,5 +29,13 @@ def init_db():
     scols = [r["name"] for r in conn.execute("PRAGMA table_info(steps)")]
     if "done" not in scols:
         conn.execute("ALTER TABLE steps ADD COLUMN done INTEGER DEFAULT 0")
+    src_cols = [r["name"] for r in conn.execute("PRAGMA table_info(sources)")]
+    if "kind" not in src_cols:
+        conn.execute("ALTER TABLE sources ADD COLUMN kind TEXT DEFAULT ''")
+    if "active" not in src_cols:
+        conn.execute("ALTER TABLE sources ADD COLUMN active INTEGER DEFAULT 0")
+    ocols = [r["name"] for r in conn.execute("PRAGMA table_info(orders)")]
+    if "rejected" not in ocols:
+        conn.execute("ALTER TABLE orders ADD COLUMN rejected INTEGER DEFAULT 0")
     conn.commit()
     conn.close()
