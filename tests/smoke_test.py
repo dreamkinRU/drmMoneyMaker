@@ -238,8 +238,8 @@ r = c.get("/sources")
 html = r.get_data(as_text=True)
 assert r.status_code == 200 and "Источники" in html, "sources page"
 n_src0 = q1("SELECT COUNT(*) FROM sources")
-assert n_src0 >= 10, "default sources seeded"
-r = c.post("/sources", data={"name": "ci-источник", "url": "https://example.com/ci", "note": "smoke"})
+assert n_src0 >= 100, "default sources seeded (100+)"
+r = c.post("/sources", data={"name": "ci-источник", "url": "https://example.com/ci", "note": "smoke", "kind": "биржа", "active": "on"})
 assert r.status_code == 302
 html = c.get("/sources").get_data(as_text=True)
 assert "ci-источник" in html and "https://example.com/ci" in html, "source added"
@@ -248,6 +248,18 @@ assert q1("SELECT last_checked FROM sources WHERE id = ?", (sid,)) is None, "not
 r = c.post(f"/sources/{sid}/check")
 assert r.status_code == 302
 assert q1("SELECT last_checked FROM sources WHERE id = ?", (sid,)) is not None, "last_checked set"
+r = c.post(f"/sources/{sid}/edit", data={"name": "ci-источник-2", "url": "https://example.com/ci", "note": "n2", "kind": "тендер"})
+assert q1("SELECT name FROM sources WHERE id = ?", (sid,)) == "ci-источник-2", "source name edited"
+assert q1("SELECT kind FROM sources WHERE id = ?", (sid,)) == "тендер", "source kind edited"
+assert q1("SELECT active FROM sources WHERE id = ?", (sid,)) == 0, "edit without active resets to 0"
+r = c.post(f"/sources/{sid}/toggle")
+assert q1("SELECT active FROM sources WHERE id = ?", (sid,)) == 1, "source toggled on"
+r = c.get("/sources?q=ci-источник&kind=тендер&checked=yes&active=yes")
+h2 = r.get_data(as_text=True)
+assert "ci-источник-2" in h2, "sources filters work"
+r = c.post("/sources/settings", data={"compact": "on", "cols": ["url", "actions"]})
+assert q1("SELECT v FROM kv WHERE k = 'src_compact'") == "1", "settings saved"
+assert q1("SELECT v FROM kv WHERE k = 'src_cols'") == "url,actions", "cols saved"
 r = c.post(f"/sources/{sid}/delete")
 assert r.status_code == 302
 assert q1("SELECT COUNT(*) FROM sources") == n_src0, "source deleted"
@@ -265,6 +277,14 @@ r = c.get("/orders")
 assert "CI тестовый заказ" in r.get_data(as_text=True), "order shown"
 r = c.get("/orders?q=тестовый")
 assert "CI тестовый заказ" in r.get_data(as_text=True), "orders q filter"
+oid = q1("SELECT id FROM orders WHERE title = 'CI тестовый заказ'")
+r = c.post(f"/orders/{oid}/reject")
+assert r.status_code == 302 and r.headers.get("Location", "").endswith("act=rejected"), "reject redirect"
+assert q1("SELECT rejected FROM orders WHERE id = ?", (oid,)) == 1, "order rejected"
+assert "CI тестовый заказ" not in c.get("/orders").get_data(as_text=True), "rejected hidden"
+assert "CI тестовый заказ" in c.get("/orders?rej=1").get_data(as_text=True), "rejected shown with rej=1"
+r = c.post(f"/orders/{oid}/restore")
+assert q1("SELECT rejected FROM orders WHERE id = ?", (oid,)) == 0, "order restored"
 r = c.post("/orders/refresh")
 assert r.status_code == 302, "orders refresh redirects even if network fails"
 r = c.post("/orders/refresh", headers={"X-Requested-With": "fetch"})
