@@ -197,6 +197,7 @@ a:hover { text-decoration: underline; }
 .table.compact td, .table.compact th { padding: 4px 8px; font-size: 13px; }
 .rejected-row td { opacity: .45; text-decoration: line-through; }
 .rejected-row td:last-child { text-decoration: none; opacity: 1; }
+.new-row td:first-child { border-left: 3px solid var(--green); }
 .ok-btn { color: var(--green); border-color: var(--green); }
 
 .panel {

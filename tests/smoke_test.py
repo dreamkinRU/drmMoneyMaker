@@ -285,6 +285,20 @@ assert "CI тестовый заказ" not in c.get("/orders").get_data(as_text
 assert "CI тестовый заказ" in c.get("/orders?rej=1").get_data(as_text=True), "rejected shown with rej=1"
 r = c.post(f"/orders/{oid}/restore")
 assert q1("SELECT rejected FROM orders WHERE id = ?", (oid,)) == 0, "order restored"
+# order shelves: classify + meta + filters
+cat, inv, aut = S.classify("Нужен бот для автоответов в telegram, бюджет 50 000 ₽, шаблоны готовые")
+assert cat == "IT/разработка" and aut in ("auto", "semi") and inv in ("none", "low"), "classify order"
+r = c.post(f"/orders/{oid}/meta", data={"cat": "SMM/контент", "invest": "low", "auto": "semi", "status": "viewed", "note": "моя заметка"})
+assert r.status_code == 302
+assert q1("SELECT cat FROM orders WHERE id = ?", (oid,)) == "SMM/контент", "meta cat saved"
+assert q1("SELECT status FROM orders WHERE id = ?", (oid,)) == "viewed", "status saved"
+assert q1("SELECT note FROM orders WHERE id = ?", (oid,)) == "моя заметка", "note saved"
+r = c.get("/orders?cat=" + urllib.parse.quote("SMM/контент"))
+assert "CI тестовый заказ" in r.get_data(as_text=True), "cat filter"
+r = c.get("/orders?auto=semi&status=viewed")
+assert "CI тестовый заказ" in r.get_data(as_text=True), "auto+status filter"
+r = c.post(f"/orders/{oid}/view")
+assert q1("SELECT status FROM orders WHERE id = ?", (oid,)) == "viewed", "view keeps viewed"
 r = c.post("/orders/refresh")
 assert r.status_code == 302, "orders refresh redirects even if network fails"
 r = c.post("/orders/refresh", headers={"X-Requested-With": "fetch"})
