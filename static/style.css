@@ -238,6 +238,9 @@ a:hover { text-decoration: underline; }
 .badge.toggle { cursor: pointer; text-transform: uppercase; font-size: 10px; letter-spacing: .05em; }
 .badge.toggle.on { color: #0f131b; background: var(--green); border-color: var(--green); font-weight: 700; }
 .pagination { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 14px; }
+.src-settings { border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); padding: 8px 12px; margin-top: 10px; }
+.src-settings summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.src-settings summary:hover { color: var(--accent); }
 
 .panel {
   background: var(--panel);

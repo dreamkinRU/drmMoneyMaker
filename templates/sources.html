@@ -52,19 +52,24 @@
     </select>
     <button type="submit">Применить</button>
     {% if q or kind or checked or active %}<a class="txt-btn" href="{{ url_for('sources_page') }}">Сброс ✕</a>{% endif %}
-    <span style="flex:1"></span>
-    <label class="muted small"><input type="checkbox" name="compact" form="src-settings-form" {% if meta.get('src_compact') == '1' %}checked{% endif %} onchange="document.getElementById('src-settings-form').submit()"> компактно</label>
-    <label class="muted small">строк на стр:
-      <select name="per_page" form="src-settings-form" onchange="document.getElementById('src-settings-form').submit()">
-        {% for pp in [25, 50, 100, 500] %}<option value="{{ pp }}" {% if per_page == pp %}selected{% endif %}>{{ pp }}</option>{% endfor %}
-      </select>
-    </label>
-    {% set cols = meta.get('src_cols', 'kind,url,note,checked,active,actions').split(',') %}
-    {% for c, label in [('url', 'URL'), ('note', 'Заметка'), ('kind', 'Тип'), ('checked', 'Проверен'), ('active', 'Активен'), ('actions', 'Действия')] %}
-      <label class="muted small"><input type="checkbox" name="cols" value="{{ c }}" form="src-settings-form" {% if c in cols %}checked{% endif %} onchange="document.getElementById('src-settings-form').submit()"> {{ label }}</label>
-    {% endfor %}
   </form>
-  <form id="src-settings-form" method="post" action="{{ url_for('sources_settings') }}" style="display:none"></form>
+
+  <details class="src-settings" {% if meta.get('src_cols') or meta.get('src_compact') or meta.get('src_per_page') %}open{% endif %}>
+    <summary>⚙ Настройки отображения</summary>
+    <form id="src-settings-form" method="post" action="{{ url_for('sources_settings') }}" class="inline-form" style="margin-top:8px">
+      <label class="muted"><input type="checkbox" name="compact" {% if meta.get('src_compact') == '1' %}checked{% endif %} onchange="this.form.submit()"> компактная таблица</label>
+      <label class="muted">строк на странице:
+        <select name="per_page" onchange="this.form.submit()">
+          {% for pp in [25, 50, 100, 500] %}<option value="{{ pp }}" {% if per_page == pp %}selected{% endif %}>{{ pp }}</option>{% endfor %}
+        </select>
+      </label>
+      <span class="muted">Колонки:</span>
+      {% set cols = meta.get('src_cols', 'kind,url,note,checked,active,actions').split(',') %}
+      {% for c, label in [('kind', 'Тип'), ('url', 'URL'), ('note', 'Заметка'), ('checked', 'Проверен'), ('active', 'Активен'), ('actions', 'Действия')] %}
+        <label class="muted"><input type="checkbox" name="cols" value="{{ c }}" {% if c in cols %}checked{% endif %} onchange="this.form.submit()"> {{ label }}</label>
+      {% endfor %}
+    </form>
+  </details>
 
   <table class="table src-table {% if meta.get('src_compact') == '1' %}compact{% endif %}">
     <thead><tr>
