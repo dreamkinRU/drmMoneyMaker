@@ -1,10 +1,8 @@
 @echo off
 chcp 65001 >nul
-rem Обновление приложения и перезапуск одним файлом, Windows
-rem Запускается кнопкой ⟳ из веб-страницы или вручную двойным кликом
-rem update.bat ставит зависимости, заполняет БД сидом и перезапускает сервер python app.py
-rem git-шаги необязательны: если git недоступен, код уже обновлён zip-фолбэком из приложения; ошибки пишутся в update.log
-rem Порт по умолчанию 8000, меняется переменной APP_PORT, лог app.log, pid в файле .app.pid
+rem Обновление приложения и перезапуск, Windows. Запускается кнопкой ⟳ из веб-страницы или вручную
+rem git-шаги необязательны, ошибки пишутся в update.log; главное — сервер поднимется снова
+rem Порт по умолчанию 8000, меняется переменной APP_PORT, лог app.log, pid в .app.pid
 rem ВАЖНО: git pull перезаписывает этот файл, поэтому выполнение идёт из копии в TEMP
 setlocal EnableDelayedExpansion
 if not defined DRM_ROOT set "DRM_ROOT=%~dp0"
@@ -28,40 +26,58 @@ if errorlevel 1 (
   echo %date% %time% ff-only pull failed >> update.log
   git reset --hard origin/main 2>>update.log
 )
-echo %date% %time% code step done >> update.log
 %PYCMD% -m pip install -q -r requirements.txt
 if errorlevel 1 echo %date% %time% pip failed, continue >> update.log
 %PYCMD% seed\seed.py
 if errorlevel 1 echo %date% %time% seed failed, continue >> update.log
-echo %date% %time% seed done >> update.log
+echo %date% %time% deps+seed done >> update.log
 
-rem Остановить работающий экземпляр: сначала по pid-файлу, затем по строке app.py
+rem Остановить старый сервер: pid-файл, затем по строке app.py, затем ждём пока порт освободится
 if exist .app.pid (
   for /f "usebackq delims=" %%p in (.app.pid) do taskkill /PID %%p /F >nul 2>&1
-  timeout /t 1 /nobreak >nul
 )
 powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%%app.py%%'\" | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force } catch {} }" >nul 2>&1
-timeout /t 1 /nobreak >nul
+set "freed="
+for /l %%i in (1,1,10) do (
+  if not defined freed (
+    %PYCMD% -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%APP_PORT%/', timeout=1).status==200 else 1)" 2>nul
+    if !errorlevel!==1 set "freed=1"
+    if not defined freed timeout /t 1 /nobreak >nul
+  )
+)
+echo %date% %time% port freed >> update.log
 
+rem Старт сервера с повторными попытками: сначала PYCMD, потом второй интерпретатор
 start /b %PYCMD% app.py > app.log 2>&1
-echo %date% %time% server started >> update.log
-
-rem health-check без goto и меток, цикл for со счётчиком и переменной-флагом
 set "ok="
-for /l %%i in (1,1,20) do (
+for /l %%i in (1,1,25) do (
   if not defined ok (
     %PYCMD% -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%APP_PORT%/', timeout=2).status==200 else 1)" 2>nul
     if !errorlevel!==0 set "ok=1"
     if not defined ok timeout /t 1 /nobreak >nul
   )
 )
+if not defined ok (
+  echo %date% %time% first start failed, retry with other interpreter >> update.log
+  if /i "%PYCMD%"=="python" ( set "PYCMD2=py" ) else ( set "PYCMD2=python" )
+  where %PYCMD2% >nul 2>&1
+  if errorlevel 1 ( set "PYCMD2=%PYCMD%" )
+  start /b %PYCMD2% app.py > app.log 2>&1
+  for /l %%i in (1,1,25) do (
+    if not defined ok (
+      %PYCMD% -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%APP_PORT%/', timeout=2).status==200 else 1)" 2>nul
+      if !errorlevel!==0 set "ok=1"
+      if not defined ok timeout /t 1 /nobreak >nul
+    )
+  )
+)
 if defined ok (
   powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%%app.py%%'\").ProcessId | Select-Object -First 1" > .app.pid 2>nul
-  echo %date% %time% OK pid written >> update.log
+  echo %date% %time% OK server up >> update.log
   echo OK: перезапущено, адрес http://127.0.0.1:%APP_PORT% , логи app.log и update.log
   exit /b 0
 ) else (
   echo %date% %time% ERROR server did not start >> update.log
-  echo ОШИБКА: приложение не поднялось, смотри app.log и update.log 1>&2
+  echo ОШИБКА: сервер не поднялся, смотри app.log и update.log 1>&2
   exit /b 1
 )

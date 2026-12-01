@@ -881,7 +881,7 @@ def zip_update():
 
 
 def _launch_update_bat():
-    flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+    flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
     subprocess.Popen(["cmd", "/c", "start", "/b", "/min", "", "update.bat"],
                      cwd=ROOT, close_fds=True, creationflags=flags)
 
