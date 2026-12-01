@@ -221,6 +221,7 @@ r = c.post("/update")
 udata = json.loads(r.get_data(as_text=True))
 assert r.status_code == 200 and udata["launched"] is False and "st" in udata, "update POST json (no launch off Windows)"
 assert "upd-form" in js, "ajax update js"
+assert "app.js?v=" in html and "style.css?v=" in html, "static cache-busting by version"
 
 # sources registry
 r = c.get("/sources")
