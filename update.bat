@@ -1,11 +1,18 @@
 @echo off
 chcp 65001 >nul
-rem Обновление приложения и перезапуск — одним файлом (Windows).
-rem Запускать из корня клона двойным кликом или: update.bat
-rem   update.bat            — git pull + зависимости + сид БД + перезапуск (python app.py)
-rem Переменная APP_PORT (по умолчанию 8000). Лог: app.log, pid: .app.pid
+rem Обновление приложения и перезапуск одним файлом, Windows
+rem Запуск из корня клона двойным кликом или командой update.bat
+rem update.bat делает git pull, ставит зависимости, заполняет БД сидом и перезапускает сервер python app.py
+rem Порт по умолчанию 8000, меняется переменной APP_PORT, лог app.log, pid в файле .app.pid
+rem ВАЖНО: git pull перезаписывает этот файл на диске, поэтому выполняется копия из TEMP
 setlocal EnableDelayedExpansion
-cd /d "%~dp0"
+if not defined DRM_ROOT set "DRM_ROOT=%~dp0"
+if /i not "%~f0"=="%TEMP%\drm_mm_update_run.bat" (
+  copy /y "%~f0" "%TEMP%\drm_mm_update_run.bat" >nul
+  call "%TEMP%\drm_mm_update_run.bat"
+  exit /b %errorlevel%
+)
+cd /d "%DRM_ROOT%"
 set "APP_PORT=%APP_PORT%"
 if "%APP_PORT%"=="" set "APP_PORT=8000"
 
@@ -25,7 +32,7 @@ timeout /t 1 /nobreak >nul
 
 start /b python app.py > app.log 2>&1
 
-rem health-check без goto/меток (for + delayed expansion)
+rem health-check без goto и меток, цикл for с отложенным раскрытием переменных
 set "ok="
 for /l %%i in (1,1,20) do (
   if not defined ok (
@@ -36,9 +43,9 @@ for /l %%i in (1,1,20) do (
 )
 if defined ok (
   powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%%app.py%%'\").ProcessId | Select-Object -First 1" > .app.pid 2>nul
-  echo OK: перезапущено -> http://127.0.0.1:%APP_PORT% (лог: app.log)
+  echo OK: перезапущено, адрес http://127.0.0.1:%APP_PORT% , лог app.log
   exit /b 0
 ) else (
-  echo ОШИБКА: приложение не поднялось, см. app.log 1>&2
+  echo ОШИБКА: приложение не поднялось, смотри app.log 1>&2
   exit /b 1
 )
