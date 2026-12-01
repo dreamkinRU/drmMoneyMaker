@@ -634,6 +634,42 @@ def delete_label(label_id):
     return redirect(url_for("labels_page"))
 
 
+@app.route("/sources", methods=["GET", "POST"])
+def sources_page():
+    conn = db.get_db()
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        url = request.form.get("url", "").strip()
+        note = request.form.get("note", "").strip()
+        if name and url:
+            conn.execute("INSERT OR IGNORE INTO sources(name, url, note) VALUES(?, ?, ?)",
+                         (name, url, note))
+            conn.commit()
+        conn.close()
+        return redirect(url_for("sources_page"))
+    rows = conn.execute("SELECT * FROM sources ORDER BY name COLLATE NOCASE").fetchall()
+    conn.close()
+    return render_template("sources.html", sources=rows)
+
+
+@app.route("/sources/<int:src_id>/check", methods=["POST"])
+def check_source(src_id):
+    conn = db.get_db()
+    conn.execute("UPDATE sources SET last_checked = datetime('now') WHERE id = ?", (src_id,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("sources_page"))
+
+
+@app.route("/sources/<int:src_id>/delete", methods=["POST"])
+def delete_source(src_id):
+    conn = db.get_db()
+    conn.execute("DELETE FROM sources WHERE id = ?", (src_id,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("sources_page"))
+
+
 @app.route("/gallery")
 def gallery():
     conn = db.get_db()

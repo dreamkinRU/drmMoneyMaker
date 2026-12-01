@@ -46,7 +46,7 @@
   <main class="container">
     {% block content %}{% endblock %}
   </main>
-  <footer class="footer">Локальная база знаний · SQLite (data/app.db) + файлы в uploads/ · обновление: update.bat</footer>
+  <footer class="footer">Локальная база знаний · SQLite (data/app.db) + файлы в uploads/ · <a href="{{ url_for('sources_page') }}">Источники</a> · обновление: update.bat</footer>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

@@ -1,0 +1,44 @@
+{
+  "title": "Микро-API конвертации документов",
+  "summary": "API «PDF→DOCX, PDF→XLSX, картинка→текст» с оплатой за вызов; клиенты — разработчики и бизнесы. После запуска — без участия.",
+  "type": "business",
+  "category": "SaaS",
+  "investment": "low",
+  "automation": "auto",
+  "investment_note": "VPS 500 ₽/мес, библиотеки конвертации (libreoffice headless, unoconv)",
+  "income_forecast": "10 000 – 100 000 ₽/мес при 10k–100k конверсий",
+  "time_to_money": "2–5 месяцев",
+  "tags": [
+    "api",
+    "конвертация",
+    "документы",
+    "saas"
+  ],
+  "steps": [
+    {
+      "title": "Ядро",
+      "content": "libreoffice headless / pandoc в очереди задач (Celery/RQ), лимит размера файла."
+    },
+    {
+      "title": "API",
+      "content": "POST /convert → job id → webhook/опрос результата; кэширование."
+    },
+    {
+      "title": "Тарифы",
+      "content": "Бесплатно 100 конверсий/мес, далее за 1000 — оплата ЮKassa."
+    },
+    {
+      "title": "Документация",
+      "content": "Swagger + примеры на Python/JS, changelog."
+    },
+    {
+      "title": "Клиенты",
+      "content": "Посты на Habr/Telegram, листинги в API-каталогах (RapidAPI)."
+    }
+  ],
+  "risks": [
+    "Качество конвертации сложных PDF — честные лимиты в доке",
+    "Хранение файлов клиентов — удалять сразу после конвертации (152-ФЗ)",
+    "Нагрузка на CPU — очередь и воркеры"
+  ]
+}

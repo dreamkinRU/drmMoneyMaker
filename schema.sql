@@ -81,4 +81,14 @@ CREATE INDEX IF NOT EXISTS idx_idea_versions_idea ON idea_versions(idea_id);
 CREATE INDEX IF NOT EXISTS idx_idea_tags_tag ON idea_tags(tag_id);
 CREATE INDEX IF NOT EXISTS idx_idea_labels_idea ON idea_labels(idea_id);
 CREATE INDEX IF NOT EXISTS idx_comments_idea ON comments(idea_id);
+CREATE TABLE IF NOT EXISTS sources (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    url TEXT UNIQUE NOT NULL,
+    note TEXT DEFAULT '',
+    last_checked TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_attachments_idea ON attachments(idea_id);
+CREATE INDEX IF NOT EXISTS idx_sources_url ON sources(url);
