@@ -250,4 +250,20 @@ r = c.post(f"/sources/{sid}/delete")
 assert r.status_code == 302
 assert q1("SELECT COUNT(*) FROM sources") == n_src0, "source deleted"
 
+# orders tab (real exchange feed)
+import scraper as S
+assert 'href="/orders"' in html, "orders tab in header"
+r = c.get("/orders")
+assert r.status_code == 200 and "Заказы" in r.get_data(as_text=True), "orders page"
+S.save_orders("ci-test", [{"ext_id": "ci1", "title": "CI тестовый заказ", "url": "https://example.com/o/1",
+                           "budget": "бюджет: 5000 руб", "descr": "описание заказа", "published": ""}])
+r = c.get("/orders")
+assert "CI тестовый заказ" in r.get_data(as_text=True), "order shown"
+r = c.get("/orders?q=тестовый")
+assert "CI тестовый заказ" in r.get_data(as_text=True), "orders q filter"
+r = c.post("/orders/refresh")
+assert r.status_code == 302, "orders refresh redirects even if network fails"
+r = c.get("/orders")
+assert r.status_code == 200, "orders page after refresh"
+
 print("smoke OK, total ideas:", TOTAL)

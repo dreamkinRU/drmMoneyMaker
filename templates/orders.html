@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Заказы{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Заказы с биржи ({{ orders|length }})</h1>
+  <p class="muted">
+    Публичная лента Habr Freelance (RSS, без авторизации). Источник: <b>{{ meta.get('orders_source', 'ещё не загружалось') }}</b> ·
+    последняя загрузка: <b>{{ meta.get('orders_last_fetch', '—') }}</b>
+  </p>
+  {% if meta.get('orders_last_msg') %}<p class="muted">{{ meta.get('orders_last_msg') }}</p>{% endif %}
+  {% if meta.get('orders_last_error') %}<p style="color:var(--red)">Ошибка загрузки: {{ meta.get('orders_last_error') }}</p>{% endif %}
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <form class="inline-form" method="post" action="{{ url_for('orders_refresh') }}" style="margin-top:0">
+      <button type="submit">⟳ Обновить заказы</button>
+    </form>
+    <form class="inline-form" method="get" action="{{ url_for('orders_page') }}" style="margin-top:0">
+      <input name="q" value="{{ q }}" placeholder="Фильтр по тексту заказа…" style="width:280px">
+      <button type="submit">Найти</button>
+      {% if q %}<a class="txt-btn" href="{{ url_for('orders_page') }}">Сброс</a>{% endif %}
+    </form>
+  </div>
+  <table class="table" style="margin-top:14px">
+    <thead><tr><th>Заказ</th><th>Бюджет</th><th>Опубликован</th><th>Загружен</th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+      <tr>
+        <td>
+          <a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.title }}</a>
+          {% if o.descr %}<div class="muted small">{{ o.descr[:220] }}{% if o.descr|length > 220 %}…{% endif %}</div>{% endif %}
+          <div class="muted small">{{ o.source }}</div>
+        </td>
+        <td>{{ o.budget or "—" }}</td>
+        <td class="muted small">{{ o.published }}</td>
+        <td class="muted small">{{ o.fetched_at }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">Заказов пока нет — нажмите «⟳ Обновить заказы».</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -13,6 +13,7 @@ from flask import (Flask, Response, abort, jsonify, redirect, render_template,
                    request, send_from_directory, url_for)
 
 import db
+import scraper
 from vocab import AUTOMATION, INVEST, INVEST_ORDER, TYPES
 
 app = Flask(__name__)
@@ -780,6 +781,37 @@ def update_app():
     if ajax:
         return jsonify({"st": update_status(force=True), "launched": False, "win32": sys.platform == "win32"})
     return redirect(url_for("index"))
+
+
+@app.route("/orders")
+def orders_page():
+    q = request.args.get("q", "").strip()
+    conn = db.get_db()
+    if q:
+        like = "%" + q.lower() + "%"
+        rows = conn.execute(
+            "SELECT * FROM orders WHERE ulower(title) LIKE ? OR ulower(descr) LIKE ? "
+            "ORDER BY fetched_at DESC, id DESC LIMIT 300",
+            (like, like)).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM orders ORDER BY fetched_at DESC, id DESC LIMIT 300").fetchall()
+    meta = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
+    conn.close()
+    return render_template("orders.html", orders=rows, meta=meta, q=q)
+
+
+@app.route("/orders/refresh", methods=["POST"])
+def orders_refresh():
+    try:
+        source, orders = scraper.fetch_orders()
+        new = scraper.save_orders(source, orders)
+        scraper.set_kv("orders_last_msg", "OK: источник «%s», получено %d, новых %d" % (source, len(orders), new))
+        scraper.set_kv("orders_last_error", "")
+    except Exception as e:
+        scraper.set_kv("orders_last_msg", "")
+        scraper.set_kv("orders_last_error", str(e)[:300])
+    return redirect(url_for("orders_page"))
 
 
 @app.route("/gallery")

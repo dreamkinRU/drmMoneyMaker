@@ -92,3 +92,23 @@ CREATE TABLE IF NOT EXISTS sources (
 
 CREATE INDEX IF NOT EXISTS idx_attachments_idea ON attachments(idea_id);
 CREATE INDEX IF NOT EXISTS idx_sources_url ON sources(url);
+
+CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ext_id TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL,
+    url TEXT NOT NULL DEFAULT '',
+    budget TEXT NOT NULL DEFAULT '',
+    descr TEXT NOT NULL DEFAULT '',
+    published TEXT NOT NULL DEFAULT '',
+    fetched_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(source, ext_id)
+);
+
+CREATE TABLE IF NOT EXISTS kv (
+    k TEXT PRIMARY KEY,
+    v TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_fetched ON orders(fetched_at);
