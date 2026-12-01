@@ -37,6 +37,11 @@ SORTS = {
 }
 
 
+@app.route("/health")
+def health():
+    return Response("ok", mimetype="text/plain")
+
+
 @app.context_processor
 def inject_nav():
     conn = db.get_db()

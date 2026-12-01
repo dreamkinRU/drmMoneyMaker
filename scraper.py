@@ -158,10 +158,11 @@ def fetch_orders(limit=50):
     errors = []
     candidates = db_sources() + [(n, u, k, b) for n, u, k, b in SOURCES]
     for name, url, kind, base in candidates:
-        for k in dict.fromkeys([kind, "rss", "tg", "tasks"]):
+        kinds = [kind] + [k for k in ("rss", "tg", "tasks") if k != kind][:1]
+        for k in kinds:
             try:
                 req = urllib.request.Request(url, headers=UA)
-                with urllib.request.urlopen(req, timeout=25) as r:
+                with urllib.request.urlopen(req, timeout=12) as r:
                     data = r.read()
                 orders = _parse_by(k, data, base, limit)
                 if orders:
