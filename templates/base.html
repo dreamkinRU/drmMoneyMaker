@@ -3,20 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Идеи заработка{% endblock %}</title>
+  <title>{% block title %}ideab!{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{{ url_for('index') }}">💡 Идеи заработка</a>
-    <nav>
-      <a href="{{ url_for('index') }}">Все идеи</a>
-      <a href="{{ url_for('new_idea') }}">+ Новая идея</a>
-      <a href="{{ url_for('tags_page') }}">Теги</a>
-      <a href="{{ url_for('labels_page') }}">Метки</a>
-      <a href="{{ url_for('gallery') }}">Галерея</a>
-      <a href="{{ url_for('import_ideas') }}">Импорт</a>
-      <a href="{{ url_for('export_json') }}">Экспорт JSON</a>
+    <a class="brand" href="{{ url_for('index') }}" title="ideab! — на главную, сбросить фильтры"><span class="inv">¡</span>deab<span class="bang">!</span></a>
+    <form class="hsearch" method="get" action="{{ url_for('index') }}">
+      {% for k, v in args_items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" name="q" value="{{ cur_q }}" placeholder="Поиск по идеям… ( / )">
+    </form>
+    <nav class="hactions">
+      <details class="dd">
+        <summary class="txt-btn">Теги ▾</summary>
+        <div class="dd-menu">
+          {% for t in nav_tags %}<a href="{{ url_for('index', tag=t.id) }}"><span class="dot" style="background:{{ t.color }}"></span>#{{ t.name }}</a>{% endfor %}
+          <div class="dd-sep"></div>
+          <a href="{{ url_for('tags_page') }}">✎ Редактировать теги</a>
+        </div>
+      </details>
+      <details class="dd">
+        <summary class="txt-btn">Метки ▾</summary>
+        <div class="dd-menu">
+          {% for l in nav_labels %}<a href="{{ url_for('index', label=l.id) }}"><span class="dot" style="background:{{ l.color }}"></span>{{ l.name }}</a>{% endfor %}
+          <a href="{{ url_for('index', label='archived') }}"><span class="dot" style="background:#e07a7a"></span>В архиве</a>
+          <div class="dd-sep"></div>
+          <a href="{{ url_for('labels_page') }}">✎ Редактировать метки</a>
+        </div>
+      </details>
+      <a class="icon-btn" href="{{ url_for('import_ideas') }}" title="Импорт идей (JSON)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9m0 0L8.5 9.5M12 13l3.5-3.5"/><path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15"/></svg>
+      </a>
+      <a class="icon-btn" href="{{ url_for('export_json') }}" title="Экспорт JSON">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13V4m0 0L8.5 7.5M12 4l3.5 3.5"/><path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15"/></svg>
+      </a>
+      <a class="icon-btn new" href="{{ url_for('new_idea') }}" title="Новая идея">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0f131b" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </a>
     </nav>
   </header>
   <main class="container">

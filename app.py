@@ -29,6 +29,21 @@ SORTS = {
 }
 
 
+@app.context_processor
+def inject_nav():
+    conn = db.get_db()
+    nav_labels = conn.execute("SELECT * FROM labels ORDER BY name COLLATE NOCASE").fetchall()
+    nav_tags = conn.execute(
+        "SELECT t.id, t.name, t.color, COUNT(it.idea_id) c FROM tags t "
+        "LEFT JOIN idea_tags it ON it.tag_id = t.id GROUP BY t.id "
+        "ORDER BY c DESC, t.name COLLATE NOCASE LIMIT 14").fetchall()
+    conn.close()
+    args_items = [(k, v) for k, vals in request.args.lists() for v in vals
+                  if k not in ("q", "page", "sel")]
+    return {"nav_labels": nav_labels, "nav_tags": nav_tags,
+            "args_items": args_items, "cur_q": request.args.get("q", "")}
+
+
 def get_or_create_tag(conn, name):
     name = name.strip()
     if not name:
@@ -187,6 +202,22 @@ def index():
         items.append(("sel", iid))
         return url_for("index") + "?" + urllib.parse.urlencode(items)
 
+    def chip_url_without(key, val=None):
+        items = []
+        for k, vals in args.lists():
+            if k == key:
+                if val is None:
+                    continue
+                for v in vals:
+                    if v != val:
+                        items.append((k, v))
+            elif k in ("page", "sel"):
+                continue
+            else:
+                for v in vals:
+                    items.append((k, v))
+        return url_for("index") + ("?" + urllib.parse.urlencode(items) if items else "")
+
     categories = [r["category"] for r in conn.execute(
         "SELECT DISTINCT category FROM ideas WHERE category <> '' ORDER BY category COLLATE NOCASE")]
     tags_all = conn.execute("SELECT * FROM tags ORDER BY name COLLATE NOCASE").fetchall()
@@ -222,7 +253,8 @@ def index():
         f_auto=f_auto, f_label=f_label, show_arch=show_arch, sort=sort_key, tag_ids=set(tag_ids),
         categories=categories, tags_all=tags_all, labels_all=labels_all,
         types=TYPES, invest=INVEST, automation=AUTOMATION, stats=stats, page=page, pages=pages,
-        total=total, page_url=page_url, preview=preview, sel_id=sel_id, sel_url=sel_url)
+        total=total, page_url=page_url, preview=preview, sel_id=sel_id, sel_url=sel_url,
+        chip_url_without=chip_url_without)
 
 
 @app.route("/idea/<int:idea_id>")

@@ -1,55 +1,74 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="panel filters">
-  <form method="get" action="{{ url_for('index') }}">
-    <div class="frow">
-      <input class="grow" id="q" type="search" name="q" value="{{ q }}" placeholder="Поиск по названию, описанию, вложениям и шагам… (клавиша /)">
-      <select name="type">
-        <option value="">Тип: все</option>
-        {% for k, v in types.items() %}<option value="{{ k }}" {% if f_type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
-      </select>
-      <select name="category">
-        <option value="">Категория: все</option>
-        {% for c in categories %}<option {% if f_cat == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
-      </select>
-      <select name="invest">
-        <option value="">Вложения: все</option>
-        {% for k, v in invest.items() %}<option value="{{ k }}" {% if f_inv == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
-      </select>
-      <select name="automation">
-        <option value="">Авто: все</option>
-        {% for k, v in automation.items() %}<option value="{{ k }}" {% if f_auto == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
-      </select>
-      <select name="label">
-        <option value="">Метка: все</option>
-        <option value="archived" {% if f_label == 'archived' %}selected{% endif %}>Только в архиве</option>
-        {% for l in labels_all %}<option value="{{ l.id }}" {% if f_label == l.id|string %}selected{% endif %}>{{ l.name }}</option>{% endfor %}
-      </select>
-      <select name="sort">
-        <option value="new" {% if sort == 'new' %}selected{% endif %}>Сначала новые</option>
-        <option value="old" {% if sort == 'old' %}selected{% endif %}>Сначала старые</option>
-        <option value="title" {% if sort == 'title' %}selected{% endif %}>По названию</option>
-        <option value="invest" {% if sort == 'invest' %}selected{% endif %}>По вложениям</option>
-      </select>
-      <button type="submit">Найти</button>
-      <a class="btn ghost" href="{{ url_for('index') }}">Сброс</a>
-    </div>
-    <details class="tagbox" {% if tag_ids %}open{% endif %}>
-      <summary>Теги{% if tag_ids %} — выбрано: {{ tag_ids|length }}{% endif %}</summary>
-      <div class="frow wrap" style="margin-top:10px">
-        {% for t in tags_all %}
-        <label class="chip"><input type="checkbox" name="tag" value="{{ t.id }}" {% if t.id in tag_ids %}checked{% endif %}><span class="dot" style="background:{{ t.color }}"></span>{{ t.name }}</label>
-        {% else %}
-        <span class="muted">пока нет тегов — <a href="{{ url_for('tags_page') }}">создать</a></span>
-        {% endfor %}
+{% set any_filter = q or f_type or f_cat or f_inv or f_auto or f_label or show_arch or tag_ids or sort != 'new' %}
+<div class="chips-row">
+  {% if q %}<a class="fchip" href="{{ chip_url_without('q') }}" title="Убрать поиск">«{{ q }}» ✕</a>{% endif %}
+  {% if f_type %}<a class="fchip" href="{{ chip_url_without('type') }}">{{ types.get(f_type, f_type) }} ✕</a>{% endif %}
+  {% if f_cat %}<a class="fchip" href="{{ chip_url_without('category') }}">{{ f_cat }} ✕</a>{% endif %}
+  {% if f_inv %}<a class="fchip" href="{{ chip_url_without('invest') }}">{{ invest.get(f_inv, f_inv) }} ✕</a>{% endif %}
+  {% if f_auto %}<a class="fchip" href="{{ chip_url_without('automation') }}">{{ automation.get(f_auto, f_auto) }} ✕</a>{% endif %}
+  {% if f_label == 'archived' %}<a class="fchip" href="{{ chip_url_without('label') }}">В архиве ✕</a>
+  {% elif f_label %}{% set ln = nav_labels|selectattr('id', 'equalto', f_label|int)|first %}<a class="fchip" href="{{ chip_url_without('label') }}">{{ ln.name if ln else 'Метка' }} ✕</a>{% endif %}
+  {% for tid in tag_ids %}{% set tn = tags_all|selectattr('id', 'equalto', tid)|first %}<a class="fchip" href="{{ chip_url_without('tag', tid|string) }}">#{{ tn.name if tn else tid }} ✕</a>{% endfor %}
+  {% if show_arch %}<a class="fchip" href="{{ chip_url_without('show_archived') }}">Архивные ✕</a>{% endif %}
+  {% if sort != 'new' %}<a class="fchip" href="{{ chip_url_without('sort') }}">Сортировка ✕</a>{% endif %}
+  <form method="get" action="{{ url_for('index') }}" class="filters-form">
+    <input type="hidden" name="q" value="{{ q }}">
+    <details class="dd" id="filters" {% if any_filter %}open{% endif %}>
+      <summary class="txt-btn">Фильтры ▾</summary>
+      <div class="dd-menu filters-menu">
+        <div class="frow">
+          <select name="type">
+            <option value="">Тип: все</option>
+            {% for k, v in types.items() %}<option value="{{ k }}" {% if f_type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select>
+          <select name="category">
+            <option value="">Категория: все</option>
+            {% for c in categories %}<option {% if f_cat == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+          <select name="invest">
+            <option value="">Вложения: все</option>
+            {% for k, v in invest.items() %}<option value="{{ k }}" {% if f_inv == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select>
+          <select name="automation">
+            <option value="">Авто: все</option>
+            {% for k, v in automation.items() %}<option value="{{ k }}" {% if f_auto == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select>
+          <select name="label">
+            <option value="">Метка: все</option>
+            <option value="archived" {% if f_label == 'archived' %}selected{% endif %}>Только в архиве</option>
+            {% for l in labels_all %}<option value="{{ l.id }}" {% if f_label == l.id|string %}selected{% endif %}>{{ l.name }}</option>{% endfor %}
+          </select>
+          <select name="sort">
+            <option value="new" {% if sort == 'new' %}selected{% endif %}>Сначала новые</option>
+            <option value="old" {% if sort == 'old' %}selected{% endif %}>Сначала старые</option>
+            <option value="title" {% if sort == 'title' %}selected{% endif %}>По названию</option>
+            <option value="invest" {% if sort == 'invest' %}selected{% endif %}>По вложениям</option>
+          </select>
+          <button type="submit">Найти</button>
+        </div>
+        <div class="frow wrap tagpick">
+          <span class="muted">Теги:</span>
+          {% for t in tags_all %}
+          <label class="chip"><input type="checkbox" name="tag" value="{{ t.id }}" {% if t.id in tag_ids %}checked{% endif %}><span class="dot" style="background:{{ t.color }}"></span>{{ t.name }}</label>
+          {% else %}
+          <span class="muted">пока нет тегов</span>
+          {% endfor %}
+        </div>
+        <div class="frow">
+          <label class="chip"><input type="checkbox" name="show_archived" value="1" {% if show_arch %}checked{% endif %}> Показать архивные</label>
+          <span class="muted">Всего идей: {{ stats.total }} · <a href="{{ url_for('index', label='archived') }}">в архиве: {{ stats.archived }}</a></span>
+        </div>
+        <div class="frow editlinks">
+          <a href="{{ url_for('labels_page') }}">✎ Редактировать метки</a>
+          <a href="{{ url_for('tags_page') }}">✎ Редактировать теги</a>
+          <a href="{{ url_for('gallery') }}">Галерея</a>
+        </div>
       </div>
     </details>
-    <div class="frow">
-      <label class="chip"><input type="checkbox" name="show_archived" value="1" {% if show_arch %}checked{% endif %}> Показать архивные</label>
-      <span class="muted">Всего идей: {{ stats.total }} · <a href="{{ url_for('index', label='archived') }}">в архиве: {{ stats.archived }}</a></span>
-    </div>
   </form>
-</section>
+  {% if any_filter %}<a class="fchip reset" href="{{ url_for('index') }}">Сброс ✕</a>{% endif %}
+</div>
 
 <div class="layout">
   <section class="panel ilist">
