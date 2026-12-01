@@ -18,6 +18,37 @@ document.addEventListener("click", function (e) {
   document.body.appendChild(ov);
 });
 
+window.applyFilters = function (form) {
+  var qs = new URLSearchParams(new FormData(form)).toString();
+  var url = form.getAttribute("action") + (qs ? "?" + qs : "");
+  fetch(url, { headers: { "X-Requested-With": "fetch" } })
+    .then(function (r) { return r.text(); })
+    .then(function (html) {
+      var doc = new DOMParser().parseFromString(html, "text/html");
+      ["fbtn-type", "fbtn-cat", "fbtn-inv", "fbtn-auto", "fbtn-tags", "fbtn-label"].forEach(function (id) {
+        var src = doc.getElementById(id), dst = document.getElementById(id);
+        if (src && dst) dst.textContent = src.textContent;
+      });
+      var dyn = doc.getElementById("dynamic"), live = document.getElementById("dynamic");
+      if (dyn && live) live.innerHTML = dyn.innerHTML;
+      history.replaceState(null, "", url);
+    });
+};
+
+document.addEventListener("click", function (e) {
+  var a = e.target.closest("a[data-ajax]");
+  if (!a) return;
+  e.preventDefault();
+  fetch(a.href, { headers: { "X-Requested-With": "fetch" } })
+    .then(function (r) { return r.text(); })
+    .then(function (html) {
+      var doc = new DOMParser().parseFromString(html, "text/html");
+      var dyn = doc.getElementById("dynamic"), live = document.getElementById("dynamic");
+      if (dyn && live) live.innerHTML = dyn.innerHTML;
+      history.replaceState(null, "", a.href);
+    });
+});
+
 document.querySelectorAll("[data-modal-open]").forEach(function (b) {
   b.addEventListener("click", function () {
     var m = document.getElementById(b.getAttribute("data-modal-open"));
