@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Идеи заработка — статическая версия</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">💡 Идеи заработка</span>
+    <nav><span class="muted small">статическая версия · метки и комментарии хранятся в localStorage этого браузера</span></nav>
+  </header>
+  <main class="container">
+    <section class="panel filters">
+      <div class="frow">
+        <input class="grow" id="q" type="search" placeholder="Поиск по названию, описанию, вложениям…">
+        <select id="type"></select>
+        <select id="category"></select>
+        <select id="invest"></select>
+        <select id="label"></select>
+        <select id="sort"></select>
+        <button id="apply">Фильтровать</button>
+        <button id="reset" class="btn ghost">Сброс</button>
+      </div>
+      <div class="frow wrap" id="tagrow"><span class="muted">Теги:</span></div>
+      <div class="frow"><label class="chip"><input type="checkbox" id="show_archived"> Показать архивные</label></div>
+    </section>
+    <p class="muted" id="count"></p>
+    <section class="grid" id="grid"></section>
+  </main>
+  <footer class="footer">Статический экспорт из локальной БД · исходники: github.com/dreamkinRU/drmMoneyMaker</footer>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
