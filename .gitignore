@@ -4,3 +4,5 @@ __pycache__/
 data/
 uploads/
 site/
+.app.pid
+app.log

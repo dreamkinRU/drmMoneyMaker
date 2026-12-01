@@ -201,3 +201,22 @@ button:hover { background: #7aa2f733; }
 .danger { border-color: #e07a7a33; }
 .danger-btn { background: transparent; border-color: var(--red); color: var(--red); }
 .danger-btn:hover { background: #e07a7a22; }
+
+.stats { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.badge.big { font-size: 12.5px; padding: 5px 12px; }
+a.badge.link:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+
+.pager { display: flex; gap: 14px; align-items: center; justify-content: center; margin: 18px 0; }
+
+.table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.table td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.table .inline-form { margin: 0; }
+.table .inline-form input { width: 180px; }
+
+.edit-toggle { cursor: pointer; font-weight: 600; color: var(--accent); }
+details.panel summary::-webkit-details-marker { color: var(--accent); }
+
+.step-tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 4px; }
+.step-tools form { margin: 0; }
+.step-tools button { padding: 1px 7px; font-size: 12px; }
