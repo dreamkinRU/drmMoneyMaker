@@ -29,6 +29,7 @@ const f = {
   type: p.get("type") || "",
   category: p.get("category") || "",
   invest: p.get("invest") || "",
+  auto: p.get("automation") || "",
   label: p.get("label") || "",
   showArchived: p.get("show_archived") === "1",
   sort: p.get("sort") || "new",
@@ -48,6 +49,8 @@ fillSelect("category", cats.map(c => [c, c]), "Категория: все");
 document.getElementById("category").value = f.category;
 fillSelect("invest", Object.entries(DATA.invest), "Вложения: все");
 document.getElementById("invest").value = f.invest;
+fillSelect("automation", Object.entries(DATA.automation || {}), "Автоматизация: все");
+document.getElementById("automation").value = f.auto;
 fillSelect("label", [["archived", "Только в архиве"], ...DATA.labels.map(l => [l.name, l.name])], "Метка: все");
 document.getElementById("label").value = f.label;
 fillSelect("sort", [["new", "Сначала новые"], ["old", "Сначала старые"], ["title", "По названию"], ["invest", "По вложениям"]], "Сортировка");
@@ -68,6 +71,7 @@ function applyFilters() {
   const type = document.getElementById("type").value;
   const category = document.getElementById("category").value;
   const invest = document.getElementById("invest").value;
+  const auto = document.getElementById("automation").value;
   const label = document.getElementById("label").value;
   const showArchived = document.getElementById("show_archived").checked;
   const sort = document.getElementById("sort").value;
@@ -77,20 +81,22 @@ function applyFilters() {
   if (type) np.set("type", type);
   if (category) np.set("category", category);
   if (invest) np.set("invest", invest);
+  if (auto) np.set("automation", auto);
   if (label) np.set("label", label);
   if (showArchived) np.set("show_archived", "1");
   if (sort !== "new") np.set("sort", sort);
   tags.forEach(t => np.append("tag", t));
   history.replaceState(null, "", "?" + np.toString());
-  render(q, type, category, invest, label, showArchived, sort, tags);
+  render(q, type, category, invest, auto, label, showArchived, sort, tags);
 }
 
-function render(q, type, category, invest, label, showArchived, sort, tags) {
+function render(q, type, category, invest, auto, label, showArchived, sort, tags) {
   let list = DATA.ideas.filter(i => {
     if (q && !(i.title + " " + i.summary + " " + i.investment_note).toLowerCase().includes(q)) return false;
     if (type && i.type !== type) return false;
     if (category && i.category !== category) return false;
     if (invest && i.investment !== invest) return false;
+    if (auto && i.automation !== auto) return false;
     if (label === "archived" && !isArchived(i.id)) return false;
     if (label && label !== "archived" && !labelsOf(i.id).some(l => l.name === label)) return false;
     if (!showArchived && isArchived(i.id)) return false;
@@ -111,7 +117,8 @@ function render(q, type, category, invest, label, showArchived, sort, tags) {
       <p class="muted clamp">${esc(i.summary)}</p>
       <div class="badges"><span class="badge">${esc(DATA.types[i.type] || i.type)}</span>
       ${i.category ? `<span class="badge">${esc(i.category)}</span>` : ""}
-      <span class="badge invest">${esc(DATA.invest[i.investment] || i.investment)}</span>${labels}${tags}</div>
+      <span class="badge invest">${esc(DATA.invest[i.investment] || i.investment)}</span>
+      <span class="badge auto">${esc((DATA.automation || {})[i.automation] || i.automation || "")}</span>${labels}${tags}</div>
       <div class="meta muted">${esc(i.income_forecast)}${i.time_to_money ? " · первый доход: " + esc(i.time_to_money) : ""}</div>
     </a>`;
   }).join("") || `<p class="muted">Ничего не найдено.</p>`;
@@ -120,4 +127,4 @@ function render(q, type, category, invest, label, showArchived, sort, tags) {
 document.getElementById("apply").addEventListener("click", applyFilters);
 document.getElementById("reset").addEventListener("click", () => { location.href = "index.html"; });
 document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter") applyFilters(); });
-render(f.q, f.type, f.category, f.invest, f.label, f.showArchived, f.sort, f.tags);
+render(f.q, f.type, f.category, f.invest, f.auto, f.label, f.showArchived, f.sort, f.tags);

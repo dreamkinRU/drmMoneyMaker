@@ -220,3 +220,13 @@ details.panel summary::-webkit-details-marker { color: var(--accent); }
 .step-tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 4px; }
 .step-tools form { margin: 0; }
 .step-tools button { padding: 1px 7px; font-size: 12px; }
+
+.lightbox { position: fixed; inset: 0; background: rgba(5,8,13,.92); display: flex; align-items: center; justify-content: center; z-index: 100; cursor: zoom-out; }
+.lightbox img { max-width: 92vw; max-height: 92vh; border-radius: 10px; border: 1px solid var(--border); }
+
+.dropzone { margin-top: 12px; padding: 18px; border: 2px dashed var(--border); border-radius: 10px; text-align: center; color: var(--muted); }
+.dropzone.over { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+pre.ver { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 12px; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+
+.badge.auto { color: #c792ea; border-color: #c792ea44; }

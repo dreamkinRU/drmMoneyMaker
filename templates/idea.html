@@ -9,6 +9,7 @@
     <span class="badge">{{ types.get(idea.type, idea.type) }}</span>
     {% if idea.category %}<span class="badge">{{ idea.category }}</span>{% endif %}
     <span class="badge invest">{{ invest.get(idea.investment, idea.investment) }}</span>
+    <span class="badge auto">{{ automation.get(idea.automation, idea.automation) }}</span>
     {% for l in current_labels %}<span class="badge" style="border-color:{{ l.color }};color:{{ l.color }}">{{ l.name }}</span>{% endfor %}
     {% for t in tags %}<span class="badge tag" style="border-color:{{ t.color }}66;color:{{ t.color }}">#{{ t.name }}</span>{% endfor %}
   </div>
@@ -37,6 +38,9 @@
       <input name="category" value="{{ idea.category }}" placeholder="Категория">
       <select name="investment">
         {% for k, v in invest.items() %}<option value="{{ k }}" {% if idea.investment == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+      <select name="automation">
+        {% for k, v in automation.items() %}<option value="{{ k }}" {% if idea.automation == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
       </select>
     </div>
     <input name="investment_note" value="{{ idea.investment_note }}" placeholder="Что именно вкладываем">
@@ -107,12 +111,27 @@
         <p class="muted">Файлов пока нет.</p>
         {% endfor %}
       </div>
+      <div class="dropzone" id="dropzone" data-url="{{ url_for('upload', idea_id=idea.id) }}">⬇ Перетащите файлы сюда — загрузятся автоматически</div>
       <form class="inline-form" method="post" action="{{ url_for('upload', idea_id=idea.id) }}" enctype="multipart/form-data">
         <input type="file" name="files" multiple required>
         <input class="grow" name="caption" placeholder="Подпись к файлам (необязательно)">
         <button type="submit">Загрузить</button>
       </form>
     </section>
+
+    {% if versions %}
+    <details class="panel">
+      <summary class="edit-toggle">🕘 История изменений ({{ versions|length }})</summary>
+      <ul class="history" style="margin-top:10px">
+        {% for v in versions %}
+        <li>
+          <span class="muted small">{{ v.created_at }}</span>
+          <details><summary class="small">версия #{{ v.id }}</summary><pre class="ver">{{ v.data }}</pre></details>
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
 
     <section class="panel">
       <h2>Комментарии ({{ comments|length }})</h2>

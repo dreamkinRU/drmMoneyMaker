@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS ideas (
     type TEXT DEFAULT '',
     category TEXT DEFAULT '',
     investment TEXT DEFAULT 'none',
+    automation TEXT DEFAULT 'manual',
     investment_note TEXT DEFAULT '',
     income_forecast TEXT DEFAULT '',
     time_to_money TEXT DEFAULT '',
@@ -67,7 +68,15 @@ CREATE TABLE IF NOT EXISTS attachments (
     created_at TEXT DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS idea_versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_steps_idea ON steps(idea_id);
+CREATE INDEX IF NOT EXISTS idx_idea_versions_idea ON idea_versions(idea_id);
 CREATE INDEX IF NOT EXISTS idx_idea_tags_tag ON idea_tags(tag_id);
 CREATE INDEX IF NOT EXISTS idx_idea_labels_idea ON idea_labels(idea_id);
 CREATE INDEX IF NOT EXISTS idx_comments_idea ON comments(idea_id);

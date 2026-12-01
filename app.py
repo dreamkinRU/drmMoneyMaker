@@ -9,7 +9,7 @@ from flask import (Flask, Response, abort, redirect, render_template, request,
                    send_from_directory, url_for)
 
 import db
-from vocab import INVEST, INVEST_ORDER, TYPES
+from vocab import AUTOMATION, INVEST, INVEST_ORDER, TYPES
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
@@ -81,6 +81,7 @@ def index():
     f_type = args.get("type", "")
     f_cat = args.get("category", "")
     f_inv = args.get("invest", "")
+    f_auto = args.get("automation", "")
     f_label = args.get("label", "")
     show_arch = args.get("show_archived") == "1"
     sort_key = args.get("sort", "new")
@@ -106,6 +107,9 @@ def index():
     if f_inv in INVEST:
         where.append("i.investment = ?")
         params.append(f_inv)
+    if f_auto in AUTOMATION:
+        where.append("i.automation = ?")
+        params.append(f_auto)
     if f_label == "archived":
         where.append("EXISTS (SELECT 1 FROM idea_labels il JOIN labels l ON l.id = il.label_id "
                      "WHERE il.idea_id = i.id AND l.is_archived = 1)")
@@ -178,10 +182,10 @@ def index():
 
     return render_template(
         "index.html", ideas=enriched, q=q, f_type=f_type, f_cat=f_cat, f_inv=f_inv,
-        f_label=f_label, show_arch=show_arch, sort=sort_key, tag_ids=set(tag_ids),
+        f_auto=f_auto, f_label=f_label, show_arch=show_arch, sort=sort_key, tag_ids=set(tag_ids),
         categories=categories, tags_all=tags_all, labels_all=labels_all,
-        types=TYPES, invest=INVEST, stats=stats, page=page, pages=pages, total=total,
-        page_url=page_url)
+        types=TYPES, invest=INVEST, automation=AUTOMATION, stats=stats, page=page, pages=pages,
+        total=total, page_url=page_url)
 
 
 @app.route("/idea/<int:idea_id>")
@@ -207,11 +211,15 @@ def idea(idea_id):
     attachments = conn.execute(
         "SELECT * FROM attachments WHERE idea_id = ? ORDER BY created_at DESC, id DESC", (idea_id,)).fetchall()
     labels_all = conn.execute("SELECT * FROM labels ORDER BY name COLLATE NOCASE").fetchall()
+    versions = conn.execute(
+        "SELECT id, created_at, data FROM idea_versions WHERE idea_id = ? ORDER BY id DESC LIMIT 50",
+        (idea_id,)).fetchall()
     conn.close()
     return render_template(
         "idea.html", idea=item, steps=steps, tags=tags, labels_hist=labels_hist,
         current_labels=current_labels, is_archived=is_archived, comments=comments,
-        attachments=attachments, labels_all=labels_all, types=TYPES, invest=INVEST)
+        attachments=attachments, labels_all=labels_all, types=TYPES, invest=INVEST,
+        automation=AUTOMATION, versions=versions)
 
 
 @app.route("/new", methods=["GET", "POST"])
@@ -224,11 +232,12 @@ def new_idea():
             return redirect(url_for("new_idea"))
         slug = "web-" + uuid.uuid4().hex[:8]
         cur = conn.execute(
-            """INSERT INTO ideas(title, slug, summary, type, category, investment,
+            """INSERT INTO ideas(title, slug, summary, type, category, investment, automation,
                                  investment_note, income_forecast, time_to_money, risks)
-               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (title, slug, request.form.get("summary", ""), request.form.get("type", ""),
              request.form.get("category", ""), request.form.get("investment", "none"),
+             request.form.get("automation", "manual"),
              request.form.get("investment_note", ""), request.form.get("income_forecast", ""),
              request.form.get("time_to_money", ""),
              json.dumps(request.form.getlist("risk"), ensure_ascii=False)))
@@ -246,21 +255,24 @@ def new_idea():
         conn.commit()
         conn.close()
         return redirect(url_for("idea", idea_id=idea_id))
-    return render_template("new.html", types=TYPES, invest=INVEST)
+    return render_template("new.html", types=TYPES, invest=INVEST, automation=AUTOMATION)
 
 
 @app.route("/idea/<int:idea_id>/edit", methods=["POST"])
 def edit_idea(idea_id):
     conn = db.get_db()
-    idea_or_404(conn, idea_id)
+    old = idea_or_404(conn, idea_id)
+    conn.execute("INSERT INTO idea_versions(idea_id, data) VALUES(?, ?)",
+                 (idea_id, json.dumps(dict(old), ensure_ascii=False, default=str)))
     risks = [r.strip() for r in request.form.get("risks", "").splitlines() if r.strip()]
     conn.execute(
         """UPDATE ideas SET title = ?, summary = ?, type = ?, category = ?, investment = ?,
-           investment_note = ?, income_forecast = ?, time_to_money = ?, risks = ?,
+           automation = ?, investment_note = ?, income_forecast = ?, time_to_money = ?, risks = ?,
            updated_at = datetime('now') WHERE id = ?""",
         (request.form.get("title", "").strip(), request.form.get("summary", ""),
          request.form.get("type", ""), request.form.get("category", ""),
-         request.form.get("investment", "none"), request.form.get("investment_note", ""),
+         request.form.get("investment", "none"), request.form.get("automation", "manual"),
+         request.form.get("investment_note", ""),
          request.form.get("income_forecast", ""), request.form.get("time_to_money", ""),
          json.dumps(risks, ensure_ascii=False), idea_id))
     conn.commit()
@@ -525,6 +537,77 @@ def delete_label(label_id):
     return redirect(url_for("labels_page"))
 
 
+@app.route("/gallery")
+def gallery():
+    conn = db.get_db()
+    atts = conn.execute(
+        "SELECT a.*, i.title AS idea_title, i.id AS idea_id FROM attachments a "
+        "JOIN ideas i ON i.id = a.idea_id ORDER BY a.created_at DESC, a.id DESC").fetchall()
+    conn.close()
+    return render_template("gallery.html", atts=atts)
+
+
+@app.route("/import", methods=["GET", "POST"])
+def import_ideas():
+    result = None
+    if request.method == "POST":
+        payload = request.form.get("payload", "")
+        if not payload and "file" in request.files and request.files["file"].filename:
+            payload = request.files["file"].read().decode("utf-8", "replace")
+        skip_dupes = request.form.get("skip_dupes") == "on"
+        try:
+            data = json.loads(payload)
+        except Exception as e:
+            return render_template("import.html", result={
+                "imported": 0, "skipped": 0, "errors": [f"JSON не распарсился: {e}"]})
+        if isinstance(data, dict) and "ideas" in data:
+            items = data["ideas"]
+        elif isinstance(data, list):
+            items = data
+        else:
+            items = [data]
+
+        imported, skipped, errors = 0, 0, []
+        conn = db.get_db()
+        for it in items:
+            title = (it.get("title") or "").strip()
+            if not title:
+                errors.append("пропущена запись без title")
+                continue
+            try:
+                exists = conn.execute("SELECT id FROM ideas WHERE ulower(title) = ulower(?)",
+                                      (title,)).fetchone()
+                if exists:
+                    skipped += 1
+                    continue
+                cur = conn.execute(
+                    """INSERT INTO ideas(title, slug, summary, type, category, investment, automation,
+                                         investment_note, income_forecast, time_to_money, risks)
+                       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (title, "imp-" + uuid.uuid4().hex[:8], it.get("summary", ""),
+                     it.get("type", ""), it.get("category", ""), it.get("investment", "none"),
+                     it.get("automation", "manual"),
+                     it.get("investment_note", ""), it.get("income_forecast", ""),
+                     it.get("time_to_money", ""),
+                     json.dumps(it.get("risks", []), ensure_ascii=False)))
+                iid = cur.lastrowid
+                for i, s in enumerate(it.get("steps", []), start=1):
+                    conn.execute("INSERT INTO steps(idea_id, ord, title, content) VALUES(?, ?, ?, ?)",
+                                 (iid, i, s.get("title", ""), s.get("content", "")))
+                for t in it.get("tags", []):
+                    tid = get_or_create_tag(conn, t if isinstance(t, str) else t.get("name", ""))
+                    if tid:
+                        conn.execute("INSERT OR IGNORE INTO idea_tags(idea_id, tag_id) VALUES(?, ?)",
+                                     (iid, tid))
+                imported += 1
+            except Exception as e:
+                errors.append(f"{title}: {e}")
+        conn.commit()
+        conn.close()
+        result = {"imported": imported, "skipped": skipped, "errors": errors}
+    return render_template("import.html", result=result)
+
+
 @app.route("/export")
 def export_json():
     conn = db.get_db()
@@ -541,6 +624,7 @@ def export_json():
         "idea_labels": rows("SELECT * FROM idea_labels ORDER BY id"),
         "comments": rows("SELECT * FROM comments ORDER BY id"),
         "attachments": rows("SELECT * FROM attachments ORDER BY id"),
+        "idea_versions": rows("SELECT * FROM idea_versions ORDER BY id"),
     }
     conn.close()
     return Response(json.dumps(data, ensure_ascii=False, indent=1, default=str),

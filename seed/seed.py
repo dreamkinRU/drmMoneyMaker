@@ -53,12 +53,13 @@ def seed():
         if conn.execute("SELECT 1 FROM ideas WHERE slug = ?", (slug,)).fetchone():
             continue
         cur = conn.execute(
-            """INSERT INTO ideas(title, slug, summary, type, category, investment,
+            """INSERT INTO ideas(title, slug, summary, type, category, investment, automation,
                                  investment_note, income_forecast, time_to_money, risks)
-               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 data["title"], slug, data.get("summary", ""), data.get("type", ""),
                 data.get("category", ""), data.get("investment", "none"),
+                data.get("automation", "manual"),
                 data.get("investment_note", ""), data.get("income_forecast", ""),
                 data.get("time_to_money", ""), json.dumps(data.get("risks", []), ensure_ascii=False),
             ),

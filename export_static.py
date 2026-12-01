@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import db
-from vocab import INVEST, TYPES
+from vocab import AUTOMATION, INVEST, TYPES
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(BASE, "site")
@@ -38,7 +38,8 @@ def load_data(conn):
         ideas.append(i)
     labels = [dict(l) for l in conn.execute("SELECT id, name, color, is_archived FROM labels ORDER BY name")]
     tags = [dict(t) for t in conn.execute("SELECT id, name, color FROM tags ORDER BY name")]
-    return {"ideas": ideas, "labels": labels, "tags": tags, "types": TYPES, "invest": INVEST}
+    return {"ideas": ideas, "labels": labels, "tags": tags, "types": TYPES, "invest": INVEST,
+            "automation": AUTOMATION}
 
 
 def export():

@@ -23,5 +23,8 @@ def init_db():
         schema = f.read()
     conn = get_db()
     conn.executescript(schema)
+    cols = [r["name"] for r in conn.execute("PRAGMA table_info(ideas)")]
+    if "automation" not in cols:
+        conn.execute("ALTER TABLE ideas ADD COLUMN automation TEXT DEFAULT 'manual'")
     conn.commit()
     conn.close()

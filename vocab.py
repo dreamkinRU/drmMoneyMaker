@@ -15,3 +15,10 @@ INVEST = {
 }
 
 INVEST_ORDER = ["none", "low", "mid", "high", "xhigh"]
+
+AUTOMATION = {
+    "manual": "Вручную",
+    "templates": "Шаблоны и скрипты",
+    "semi": "Полуавтомат",
+    "auto": "Автоматический доход",
+}

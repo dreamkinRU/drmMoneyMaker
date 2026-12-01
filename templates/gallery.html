@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Галерея вложений{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Галерея вложений ({{ atts|length }})</h1>
+  <p class="muted">Все загруженные файлы всех идей. Клик по картинке — открыть крупно.</p>
+</section>
+<section class="grid">
+  {% for a in atts %}
+  <figure class="att card">
+    {% if a.mime.startswith('image/') %}
+    <a href="{{ url_for('uploaded', name=a.stored_name) }}" target="_blank">
+      <img src="{{ url_for('uploaded', name=a.stored_name) }}" alt="{{ a.original_name }}">
+    </a>
+    {% else %}
+    <div class="att-icon">📎</div>
+    {% endif %}
+    <figcaption>
+      <a href="{{ url_for('uploaded', name=a.stored_name) }}" target="_blank">{{ a.original_name }}</a>
+      <span class="muted">{{ (a.size / 1024)|round(1) }} КБ · {{ a.created_at }}</span>
+      <span>Идея: <a href="{{ url_for('idea', idea_id=a.idea_id) }}">{{ a.idea_title }}</a></span>
+      {% if a.caption %}<span class="muted">{{ a.caption }}</span>{% endif %}
+    </figcaption>
+  </figure>
+  {% else %}
+  <p class="muted">Вложений пока нет — загрузите на странице идеи.</p>
+  {% endfor %}
+</section>
+{% endblock %}
