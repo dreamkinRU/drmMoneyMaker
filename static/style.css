@@ -43,15 +43,11 @@ a:hover { text-decoration: underline; }
   .topbar { grid-template-columns: 1fr auto; }
   .hsearch { grid-column: 1 / -1; order: 3; }
 }
-.brand { font-weight: 800; font-size: 21px; color: var(--text); justify-self: start; letter-spacing: .01em; }
-.brand:hover { text-decoration: none; color: var(--text); }
-.brand .bi { position: relative; color: var(--green); }
-.brand .idot {
-  position: absolute; left: 50%; top: 0.04em;
-  width: 0.15em; height: 0.15em; margin-left: -0.075em;
-  border-radius: 50%; background: var(--green);
-}
-.brand .bang { color: var(--green); }
+.brand { justify-self: start; display: inline-flex; align-items: center; }
+.brand:hover { text-decoration: none; }
+.logo { height: 23px; width: auto; display: block; overflow: visible; }
+.logo text { font-family: inherit; font-weight: 800; fill: var(--text); letter-spacing: .01em; }
+.logo .g { fill: var(--green); }
 
 .hsearch {
   display: flex; align-items: center; gap: 8px;
