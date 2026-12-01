@@ -18,6 +18,23 @@ document.addEventListener("click", function (e) {
   document.body.appendChild(ov);
 });
 
+document.querySelectorAll("[data-modal-open]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var m = document.getElementById(b.getAttribute("data-modal-open"));
+    if (m) m.classList.add("open");
+  });
+});
+document.querySelectorAll(".modal").forEach(function (m) {
+  m.addEventListener("click", function (e) { if (e.target === m) m.classList.remove("open"); });
+  var c = m.querySelector(".modal-close");
+  if (c) c.addEventListener("click", function () { m.classList.remove("open"); });
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") {
+    document.querySelectorAll(".modal.open").forEach(function (m) { m.classList.remove("open"); });
+  }
+});
+
 var dz = document.getElementById("dropzone");
 if (dz) {
   ["dragover", "dragenter"].forEach(function (ev) {
