@@ -9,8 +9,9 @@
   </p>
   {% if meta.get('orders_last_msg') %}<p class="muted">{{ meta.get('orders_last_msg') }}</p>{% endif %}
   {% if meta.get('orders_last_error') %}<p style="color:var(--red)">Ошибка загрузки: {{ meta.get('orders_last_error') }}</p>{% endif %}
+  <div id="orders-meta" data-err="{{ meta.get('orders_last_error', '') }}" data-msg="{{ meta.get('orders_last_msg', '') }}" style="display:none"></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-    <form class="inline-form" method="post" action="{{ url_for('orders_refresh') }}" style="margin-top:0">
+    <form class="inline-form" method="post" action="{{ url_for('orders_refresh') }}" id="orders-refresh-form" style="margin-top:0">
       <button type="submit">⟳ Обновить заказы</button>
     </form>
     <form class="inline-form" method="get" action="{{ url_for('orders_page') }}" style="margin-top:0">

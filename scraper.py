@@ -5,10 +5,10 @@ import xml.etree.ElementTree as ET
 import db
 
 SOURCES = [
+    ("TG-канал @Koteyka_Freelancer (заказы)", "https://t.me/s/Koteyka_Freelancer", "tg", "https://t.me"),
+    ("TG-канал @from_home (заказы на дому)", "https://t.me/s/from_home", "tg", "https://t.me"),
     ("Habr Freelance RSS", "https://freelance.habr.com/tasks/rss", "rss", "https://freelance.habr.com"),
     ("freelansim.ru RSS", "https://freelansim.ru/rss/tasks", "rss", "https://freelansim.ru"),
-    ("Habr Freelance лента", "https://freelance.habr.com/tasks", "html", "https://freelance.habr.com"),
-    ("freelansim.ru лента", "https://freelansim.ru/tasks", "html", "https://freelansim.ru"),
 ]
 
 UA = {
@@ -80,6 +80,50 @@ def parse_tasks_html(html, base, limit=50):
     return out
 
 
+TG_MSG_RE = re.compile(
+    r'<div class="tgme_widget_message[^"]*"[^>]*data-post="([^"]+)"(.*?)</div>\s*</div>',
+    re.S | re.I)
+TG_TEXT_RE = re.compile(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', re.S | re.I)
+TG_TIME_RE = re.compile(r'<time[^>]+datetime="([^"]+)"', re.I)
+PRICE_RE = re.compile(r'((?:до|от|за|бюджет[^.\d]{0,20}|стоимость[^.\d]{0,20}|цена[^.\d]{0,20})?\s*[\d][\d\s]{1,12}\s*(?:₽|руб\.?|рублей|RUB|\$))', re.I)
+ORDER_HINT_RE = re.compile(r'(заказ|нужен|нужна|ищу|ищем|требуется|бюджет|цена|стоимость|₽|\$)', re.I)
+
+
+def _strip_tags(s):
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", s)).strip()
+
+
+def parse_tg_channel(html, base, limit=40):
+    out = []
+    seen = set()
+    for m in TG_MSG_RE.finditer(html):
+        post, block = m.group(1), m.group(2)
+        if post in seen:
+            continue
+        tm = TG_TEXT_RE.search(block)
+        if not tm:
+            continue
+        text = _strip_tags(tm.group(1))
+        if not text or not ORDER_HINT_RE.search(text):
+            continue
+        seen.add(post)
+        pm = PRICE_RE.search(text)
+        budget = pm.group(1).strip() if pm else ""
+        dm = TG_TIME_RE.search(block)
+        title = text.split("\n")[0][:120] or text[:120]
+        out.append({
+            "ext_id": re.sub(r"\D", "", post)[-40:],
+            "title": title,
+            "url": "%s/%s" % (base, post),
+            "budget": budget,
+            "descr": text[:1500],
+            "published": (dm.group(1)[:19] if dm else ""),
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
 def fetch_orders(limit=50):
     errors = []
     for name, url, kind, base in SOURCES:
@@ -89,6 +133,8 @@ def fetch_orders(limit=50):
                 data = r.read()
             if kind == "rss":
                 orders = parse_rss(data, limit)
+            elif kind == "tg":
+                orders = parse_tg_channel(data.decode("utf-8", "replace"), base, limit)
             else:
                 orders = parse_tasks_html(data.decode("utf-8", "replace"), base, limit)
             if orders:

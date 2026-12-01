@@ -267,7 +267,18 @@ r = c.get("/orders?q=тестовый")
 assert "CI тестовый заказ" in r.get_data(as_text=True), "orders q filter"
 r = c.post("/orders/refresh")
 assert r.status_code == 302, "orders refresh redirects even if network fails"
+r = c.post("/orders/refresh", headers={"X-Requested-With": "fetch"})
+odata = json.loads(r.get_data(as_text=True))
+assert r.status_code == 200 and "ok" in odata and "error" in odata, "orders refresh ajax json"
 r = c.get("/orders")
 assert r.status_code == 200, "orders page after refresh"
+assert 'id="toasts"' in html and "toast" in js and 'id="orders-refresh-form"' in c.get("/orders").get_data(as_text=True), "toasts wired"
+tg = ('<div class="tgme_widget_message_wrap"><div class="tgme_widget_message" data-post="Koteyka_Freelancer/777">'
+      '<div class="tgme_widget_message_text">Ищу SMM-специалиста, бюджет 40 000 ₽, срочно</div>'
+      '<time datetime="2026-12-01T10:00:00+03:00"></time></div></div>'
+      '<div class="tgme_widget_message_wrap"><div class="tgme_widget_message" data-post="Koteyka_Freelancer/778">'
+      '<div class="tgme_widget_message_text">просто болтовня без заказа</div></div></div>')
+tgo = S.parse_tg_channel(tg, "https://t.me")
+assert len(tgo) == 1 and tgo[0]["ext_id"] == "777" and "40 000" in tgo[0]["budget"] and tgo[0]["url"].endswith("/Koteyka_Freelancer/777"), "tg channel parser"
 
 print("smoke OK, total ideas:", TOTAL)

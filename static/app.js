@@ -1,3 +1,26 @@
+window.toast = function (msg, type) {
+  var box = document.getElementById("toasts");
+  if (!box) return;
+  var t = document.createElement("div");
+  t.className = "toast " + (type || "info");
+  t.textContent = msg;
+  box.appendChild(t);
+  setTimeout(function () { t.classList.add("show"); }, 20);
+  setTimeout(function () { t.classList.remove("show"); setTimeout(function () { t.remove(); }, 400); }, 6000);
+};
+
+(function () {
+  var box = document.getElementById("toasts");
+  if (box && box.getAttribute("data-behind") === "1") {
+    toast("Доступна новая версия приложения — кнопка ⟳ в шапке", "warn");
+  }
+  var om = document.getElementById("orders-meta");
+  if (om) {
+    if (om.getAttribute("data-err")) toast("Заказы: " + om.getAttribute("data-err"), "err");
+    else if (om.getAttribute("data-msg")) toast("Заказы: " + om.getAttribute("data-msg"), "ok");
+  }
+})();
+
 document.addEventListener("keydown", function (e) {
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
     var q = document.getElementById("q");
@@ -73,6 +96,7 @@ if (uf) {
     var st = document.getElementById("upd-status"), last = document.getElementById("upd-last"),
         loc = document.getElementById("upd-local"), rem = document.getElementById("upd-remote");
     if (st) st.textContent = "проверяю…";
+    toast("Проверяю обновления…", "info");
     fetch(uf.getAttribute("action"), { method: "POST", headers: { "X-Requested-With": "fetch" } })
       .then(function (r) { return r.json(); })
       .then(function (d) {
@@ -83,12 +107,41 @@ if (uf) {
         if (last) last.textContent = d.launched
           ? "обновление запущено " + new Date().toLocaleTimeString() + " — сервер перезапустится"
           : "проверено " + new Date().toLocaleTimeString();
-        if (d.launched) setTimeout(function () { location.reload(); }, 12000);
+        if (s.error) toast("git: " + s.error, "err");
+        if (d.launch_error) toast("Не удалось запустить update.bat: " + d.launch_error, "err");
+        if (d.launched) {
+          toast("Обновление запущено: pull + сид БД + перезапуск сервера…", "ok");
+          setTimeout(function () { location.reload(); }, 12000);
+        } else if (s.behind) {
+          toast("Новая версия +" + s.ahead + " (только не-Windows: запустите update.bat вручную)", "warn");
+        } else {
+          toast("Версия актуальна (" + (s.local || "?") + ")", "ok");
+        }
       })
       .catch(function () {
         if (last) last.textContent = "обновление запущено — обновите страницу через ~10 сек";
+        toast("Сервер перезапускается… страница обновится сама", "warn");
         setTimeout(function () { location.reload(); }, 12000);
       });
+  });
+}
+
+var orf = document.getElementById("orders-refresh-form");
+if (orf) {
+  orf.addEventListener("submit", function (e) {
+    e.preventDefault();
+    toast("Загружаю заказы с биржи…", "info");
+    fetch(orf.getAttribute("action"), { method: "POST", headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.ok) {
+          toast(d.msg || "Заказы обновлены", "ok");
+          setTimeout(function () { location.reload(); }, 1200);
+        } else {
+          toast("Ошибка загрузки заказов: " + (d.error || "?"), "err");
+        }
+      })
+      .catch(function () { toast("Ошибка сети при загрузке заказов", "err"); });
   });
 }
 

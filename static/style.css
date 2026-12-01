@@ -178,6 +178,22 @@ a:hover { text-decoration: underline; }
 }
 .footer a { color: var(--accent); }
 
+#toasts {
+  position: fixed; right: 16px; bottom: 56px; z-index: 200;
+  display: flex; flex-direction: column; gap: 8px; max-width: 380px;
+}
+.toast {
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border-radius: 10px; padding: 10px 14px; font-size: 13px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .5);
+  opacity: 0; transform: translateY(8px); transition: all .3s ease;
+}
+.toast.show { opacity: 1; transform: none; }
+.toast.ok { border-left-color: var(--green); }
+.toast.warn { border-left-color: var(--accent); }
+.toast.err { border-left-color: var(--red); }
+
 .panel {
   background: var(--panel);
   border: 1px solid var(--border);

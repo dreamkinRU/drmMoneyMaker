@@ -828,14 +828,24 @@ def orders_page():
 
 @app.route("/orders/refresh", methods=["POST"])
 def orders_refresh():
+    ajax = request.headers.get("X-Requested-With") == "fetch"
     try:
         source, orders = scraper.fetch_orders()
         new = scraper.save_orders(source, orders)
-        scraper.set_kv("orders_last_msg", "OK: источник «%s», получено %d, новых %d" % (source, len(orders), new))
+        msg = "OK: «%s», получено %d, новых %d" % (source, len(orders), new)
+        scraper.set_kv("orders_last_msg", msg)
         scraper.set_kv("orders_last_error", "")
+        if ajax:
+            conn = db.get_db()
+            total = conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0]
+            conn.close()
+            return jsonify({"ok": True, "msg": msg, "error": "", "total": total})
     except Exception as e:
+        err = str(e)[:300]
         scraper.set_kv("orders_last_msg", "")
-        scraper.set_kv("orders_last_error", str(e)[:300])
+        scraper.set_kv("orders_last_error", err)
+        if ajax:
+            return jsonify({"ok": False, "msg": "", "error": err})
     return redirect(url_for("orders_page"))
 
 
