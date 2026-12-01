@@ -4,8 +4,15 @@
 
 ## Быстрый старт
 
+**Windows (bat/cmd):**
+```bat
+pip install -r requirements.txt
+python seed\seed.py
+python app.py              REM http://127.0.0.1:8000
+```
+
+**Linux/macOS (bash):**
 ```bash
-cd money-ideas
 python3 -m venv .venv && source .venv/bin/activate   # опционально
 pip install -r requirements.txt
 python seed/seed.py        # залить 80 идей из seed/ideas/*.json в БД (идемпотентно)
@@ -54,9 +61,13 @@ money-ideas/
 ## Обновление и перезапуск одним файлом
 
 ```bash
-./update.sh           # git pull + pip install + сид БД + перезапуск (http://127.0.0.1:8000, pid в .app.pid, лог app.log)
-./update.sh --docker  # живая версия в контейнере: docker compose up -d --build
-kill $(cat .app.pid)  # остановка локального процесса
+Windows: `update.bat` / `update.bat --docker`
+Linux/macOS: `./update.sh` / `./update.sh --docker`
+
+  git pull + pip install + сид БД + перезапуск (http://127.0.0.1:8000, pid в .app.pid, лог app.log)
+  --docker — живая версия в контейнере: docker compose up -d --build
+
+Остановка локального процесса: Windows — `taskkill /F /PID <pid из .app.pid>`; Linux — `kill $(cat .app.pid)`
 ```
 
 ## Возможности интерфейса
@@ -91,9 +102,14 @@ python export_static.py      # сгенерировать папку site/
 ```
 
 Папка `site/` (в .gitignore) целиком заливается в свой Pages-репозиторий — это делает владелец аккаунта со своей машины.
-Готовый one-liner для этого: `./deploy_pages.sh` (сид → экспорт → пуш ветки `gh-pages`; Pages включается в Settings → Pages → gh-pages / root, сайт будет на https://dreamkinru.github.io/drmMoneyMaker/).
+Готовый one-liner: Windows — `deploy_pages.bat`, Linux/macOS — `./deploy_pages.sh` (сид → экспорт → пуш ветки `gh-pages`; Pages включается в Settings → Pages → gh-pages / root, сайт будет на https://dreamkinru.github.io/drmMoneyMaker/).
 
 Ручной вариант — залить `site/` в репозиторий `dreamkinRU.github.io` (ветка `main`, корень или подпапка):
+
+```bat
+rem Windows:
+xcopy /s /e /y site\* C:\путь\к\клону\dreamkinRU.github.io\
+```
 
 ```bash
 cp -r site/* /путь/к/клону/dreamkinRU.github.io/
@@ -117,7 +133,7 @@ docker compose up -d --build
 За доменом и HTTPS — nginx + certbot, пример конфига: `nginx.conf.example`
 (проксирует 443 → 127.0.0.1:8000, лимит загрузки 30 МБ под наш лимит 25 МБ).
 
-Локально без Docker: `python seed/seed.py && python app.py` → http://127.0.0.1:8000
+Локально без Docker: Windows — `python seed\seed.py` + `python app.py`; Linux — `python seed/seed.py && python app.py` → http://127.0.0.1:8000
 (по умолчанию слушает только loopback; `HOST`/`PORT` можно переопределить переменными окружения — см. `app.py`).
 
 ## Дальнейшие идеи развития

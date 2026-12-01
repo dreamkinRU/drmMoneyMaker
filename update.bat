@@ -1,0 +1,45 @@
+@echo off
+rem Обновление приложения и перезапуск — одним файлом (Windows).
+rem Запускать из корня клона двойным кликом или: update.bat
+rem   update.bat            — git pull + зависимости + сид БД + перезапуск (python app.py)
+rem   update.bat --docker   — живая версия в контейнере: docker compose up -d --build
+rem Переменная APP_PORT (по умолчанию 8000). Лог: app.log, pid: .app.pid
+setlocal
+cd /d "%~dp0"
+set "APP_PORT=%APP_PORT%"
+if "%APP_PORT%"=="" set "APP_PORT=8000"
+
+git fetch origin || exit /b 1
+git checkout main 2>nul
+git pull --ff-only origin main || exit /b 1
+python -m pip install -q -r requirements.txt || exit /b 1
+python seed\seed.py || exit /b 1
+
+if /i "%~1"=="--docker" (
+  docker compose up -d --build
+  echo OK (docker): http://127.0.0.1:%APP_PORT%
+  exit /b 0
+)
+
+rem Остановить работающий экземпляр: сначала по pid-файлу, затем по командной строке app.py
+if exist .app.pid (
+  for /f "usebackq delims=" %%p in (.app.pid) do taskkill /PID %%p /F >nul 2>&1
+  timeout /t 1 /nobreak >nul
+)
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%app.py%'\" | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force } catch {} }" >nul 2>&1
+timeout /t 1 /nobreak >nul
+
+start /b python app.py > app.log 2>&1
+
+rem health-check
+set /a i=0
+:wait
+python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%APP_PORT%/', timeout=2).status==200 else 1)" 2>nul && goto ok
+set /a i+=1
+if %i% lss 20 (timeout /t 1 /nobreak >nul & goto wait)
+echo ОШИБКА: приложение не поднялось, см. app.log 1>&2
+exit /b 1
+:ok
+powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"CommandLine LIKE '%app.py%'\").ProcessId | Select-Object -First 1" > .app.pid 2>nul
+echo OK: перезапущено -> http://127.0.0.1:%APP_PORT% (лог: app.log)
+exit /b 0
