@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Метки{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Метки ({{ labels|length }})</h1>
+  <p class="muted">Метка с галочкой «архивная» скрывает идею из общего списка. Удаление метки снимает её со всех идей (история в idea_labels тоже удалится).</p>
+  <form class="inline-form" method="post" action="{{ url_for('create_label') }}">
+    <input name="name" placeholder="Название новой метки" required>
+    <input type="color" name="color" value="#7aa2f7">
+    <label class="chip"><input type="checkbox" name="is_archived" value="1"> архивная</label>
+    <button type="submit">Создать метку</button>
+  </form>
+  <table class="table" style="margin-top:14px">
+    <thead><tr><th>Метка</th><th>Идей</th><th>Тип</th><th></th></tr></thead>
+    <tbody>
+    {% for l in labels %}
+      <tr>
+        <td><span class="dot" style="background:{{ l.color }}"></span> {{ l.name }}</td>
+        <td>{{ l.cnt }}</td>
+        <td>{% if l.is_archived %}<span class="badge">архивная</span>{% else %}<span class="muted">обычная</span>{% endif %}</td>
+        <td>
+          <form method="post" action="{{ url_for('delete_label', label_id=l.id) }}" onsubmit="return confirm('Удалить метку «{{ l.name }}»?')">
+            <button type="submit" class="btn danger-btn">✕</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">Меток пока нет.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

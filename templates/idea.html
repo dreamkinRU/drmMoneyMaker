@@ -18,7 +18,34 @@
     <div><b>Доход:</b> {{ idea.income_forecast }}</div>
     <div><b>Первый доход:</b> {{ idea.time_to_money }}</div>
   </div>
+  <div class="frow" style="margin-top:10px">
+    <form method="post" action="{{ url_for('toggle_archive', idea_id=idea.id) }}">
+      <button type="submit">{% if is_archived %}↩ Из архива{% else %}📥 В архив{% endif %}</button>
+    </form>
+  </div>
 </header>
+
+<details class="panel">
+  <summary class="edit-toggle">✏️ Редактировать идею</summary>
+  <form method="post" action="{{ url_for('edit_idea', idea_id=idea.id) }}" class="stack-form wide" style="margin-top:10px">
+    <input name="title" value="{{ idea.title }}" required>
+    <textarea name="summary" rows="3">{{ idea.summary }}</textarea>
+    <div class="frow">
+      <select name="type">
+        {% for k, v in types.items() %}<option value="{{ k }}" {% if idea.type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+      <input name="category" value="{{ idea.category }}" placeholder="Категория">
+      <select name="investment">
+        {% for k, v in invest.items() %}<option value="{{ k }}" {% if idea.investment == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+    </div>
+    <input name="investment_note" value="{{ idea.investment_note }}" placeholder="Что именно вкладываем">
+    <input name="income_forecast" value="{{ idea.income_forecast }}" placeholder="Прогноз дохода">
+    <input name="time_to_money" value="{{ idea.time_to_money }}" placeholder="Первый доход через…">
+    <textarea name="risks" rows="3" placeholder="Риски, по одному на строку">{{ idea.risks | join('\n') }}</textarea>
+    <button type="submit">Сохранить</button>
+  </form>
+</details>
 
 <div class="cols">
   <div class="col-main">
@@ -38,6 +65,11 @@
         <li class="step">
           <h3>{{ s.title }}</h3>
           <p>{{ s.content }}</p>
+          <div class="step-tools">
+            <form method="post" action="{{ url_for('move_step', step_id=s.id) }}"><input type="hidden" name="dir" value="up"><button type="submit" title="Вверх">↑</button></form>
+            <form method="post" action="{{ url_for('move_step', step_id=s.id) }}"><input type="hidden" name="dir" value="down"><button type="submit" title="Вниз">↓</button></form>
+            <form method="post" action="{{ url_for('del_step', step_id=s.id) }}" onsubmit="return confirm('Удалить шаг?')"><button type="submit" title="Удалить шаг">✕</button></form>
+          </div>
         </li>
         {% else %}
         <li class="muted">Шагов пока нет.</li>
@@ -118,6 +150,7 @@
         <input name="comment" placeholder="Комментарий к метке (необязательно)">
         <button type="submit">Поставить метку</button>
       </form>
+      <p class="muted small"><a href="{{ url_for('labels_page') }}">Управление метками →</a></p>
       {% if labels_hist %}
       <h3 class="sub">История меток</h3>
       <ul class="history">
@@ -153,6 +186,7 @@
         <input class="grow" name="tag" placeholder="новый тег" required>
         <button type="submit">+ тег</button>
       </form>
+      <p class="muted small"><a href="{{ url_for('tags_page') }}">Все теги →</a></p>
     </section>
 
     <section class="panel danger">

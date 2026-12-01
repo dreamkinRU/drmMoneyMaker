@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Теги{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Теги ({{ tags|length }})</h1>
+  <p class="muted">Тег можно переименовать или удалить (удалится со всех идей). Новые теги создаются при добавлении к идее.</p>
+  <table class="table">
+    <thead><tr><th>Тег</th><th>Идей</th><th>Переименовать</th><th></th></tr></thead>
+    <tbody>
+    {% for t in tags %}
+      <tr>
+        <td><span class="dot" style="background:{{ t.color }}"></span> #{{ t.name }}</td>
+        <td>{{ t.cnt }}</td>
+        <td>
+          <form class="inline-form" method="post" action="{{ url_for('rename_tag', tag_id=t.id) }}">
+            <input name="name" value="{{ t.name }}" required>
+            <button type="submit">OK</button>
+          </form>
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('delete_tag', tag_id=t.id) }}" onsubmit="return confirm('Удалить тег #{{ t.name }} со всех идей?')">
+            <button type="submit" class="btn danger-btn">✕</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">Тегов пока нет.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

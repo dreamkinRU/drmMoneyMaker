@@ -2,9 +2,10 @@ import json
 import mimetypes
 import os
 import re
+import urllib.parse
 import uuid
 
-from flask import (Flask, abort, redirect, render_template, request,
+from flask import (Flask, Response, abort, redirect, render_template, request,
                    send_from_directory, url_for)
 
 import db
@@ -12,6 +13,7 @@ from vocab import INVEST, INVEST_ORDER, TYPES
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
+PAGE_SIZE = 24
 
 ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf",
                ".txt", ".md", ".csv", ".json", ".doc", ".docx", ".xls",
@@ -57,6 +59,20 @@ def idea_exists(conn, idea_id):
     return conn.execute("SELECT 1 FROM ideas WHERE id = ?", (idea_id,)).fetchone() is not None
 
 
+def idea_or_404(conn, idea_id):
+    row = conn.execute("SELECT * FROM ideas WHERE id = ?", (idea_id,)).fetchone()
+    if not row:
+        abort(404)
+    return row
+
+
+def archived_label_id(conn):
+    row = conn.execute("SELECT id FROM labels WHERE is_archived = 1 ORDER BY id LIMIT 1").fetchone()
+    if row:
+        return row["id"]
+    return get_or_create_label(conn, "В архиве")
+
+
 @app.route("/")
 def index():
     conn = db.get_db()
@@ -69,12 +85,18 @@ def index():
     show_arch = args.get("show_archived") == "1"
     sort_key = args.get("sort", "new")
     tag_ids = [int(t) for t in args.getlist("tag") if t.isdigit()]
+    try:
+        page = max(1, int(args.get("page", "1")))
+    except ValueError:
+        page = 1
 
     where, params = [], []
     if q:
-        where.append("(ulower(i.title) LIKE ulower(?) OR ulower(i.summary) LIKE ulower(?) "
-                     "OR ulower(i.investment_note) LIKE ulower(?))")
-        params += [f"%{q}%"] * 3
+        where.append("""(ulower(i.title) LIKE ulower(?) OR ulower(i.summary) LIKE ulower(?)
+            OR ulower(i.investment_note) LIKE ulower(?) OR EXISTS (
+                SELECT 1 FROM steps s WHERE s.idea_id = i.id AND
+                (ulower(s.title) LIKE ulower(?) OR ulower(s.content) LIKE ulower(?))))""")
+        params += [f"%{q}%"] * 5
     if f_type in TYPES:
         where.append("i.type = ?")
         params.append(f_type)
@@ -95,16 +117,23 @@ def index():
                      "WHERE il.idea_id = i.id AND l.is_archived = 1)")
 
     join_params = []
-    sql = "SELECT i.* FROM ideas i"
+    from_sql = "FROM ideas i"
     group = ""
     if tag_ids:
-        sql += " JOIN idea_tags it ON it.idea_id = i.id AND it.tag_id IN (%s)" % ",".join("?" * len(tag_ids))
+        from_sql += " JOIN idea_tags it ON it.idea_id = i.id AND it.tag_id IN (%s)" % ",".join("?" * len(tag_ids))
         join_params += tag_ids
         group = f" GROUP BY i.id HAVING COUNT(DISTINCT it.tag_id) = {len(tag_ids)}"
-    if where:
-        sql += " WHERE " + " AND ".join(where)
-    sql += group + " ORDER BY " + SORTS.get(sort_key, SORTS["new"])
-    ideas = conn.execute(sql, join_params + params).fetchall()
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+
+    inner = "SELECT i.id " + from_sql + where_sql + group
+    total = conn.execute("SELECT COUNT(*) c FROM (" + inner + ")",
+                         join_params + params).fetchone()["c"]
+    pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+    page = min(page, pages)
+
+    sql = ("SELECT i.* " + from_sql + where_sql + group + " ORDER BY "
+           + SORTS.get(sort_key, SORTS["new"]) + " LIMIT ? OFFSET ?")
+    ideas = conn.execute(sql, join_params + params + [PAGE_SIZE, (page - 1) * PAGE_SIZE]).fetchall()
 
     enriched = []
     for row in ideas:
@@ -121,21 +150,44 @@ def index():
         "SELECT DISTINCT category FROM ideas WHERE category <> '' ORDER BY category COLLATE NOCASE")]
     tags_all = conn.execute("SELECT * FROM tags ORDER BY name COLLATE NOCASE").fetchall()
     labels_all = conn.execute("SELECT * FROM labels ORDER BY name COLLATE NOCASE").fetchall()
-    total = conn.execute("SELECT COUNT(*) c FROM ideas").fetchone()["c"]
+    stats = {
+        "total": conn.execute("SELECT COUNT(*) c FROM ideas").fetchone()["c"],
+        "archived": conn.execute(
+            "SELECT COUNT(DISTINCT il.idea_id) c FROM idea_labels il "
+            "JOIN labels l ON l.id = il.label_id WHERE l.is_archived = 1").fetchone()["c"],
+        "by_type": conn.execute("SELECT type, COUNT(*) c FROM ideas GROUP BY type ORDER BY c DESC").fetchall(),
+        "by_invest": conn.execute(
+            "SELECT investment, COUNT(*) c FROM ideas GROUP BY investment "
+            "ORDER BY CASE investment " + " ".join(f"WHEN '{k}' THEN {n}" for n, k in enumerate(INVEST_ORDER))
+            + " ELSE 99 END").fetchall(),
+        "by_category": conn.execute(
+            "SELECT category, COUNT(*) c FROM ideas WHERE category <> '' GROUP BY category ORDER BY c DESC, category"
+        ).fetchall(),
+    }
     conn.close()
+
+    def page_url(n):
+        items = []
+        for k, vals in args.lists():
+            if k == "page":
+                continue
+            for v in vals:
+                items.append((k, v))
+        items.append(("page", n))
+        return url_for("index") + "?" + urllib.parse.urlencode(items)
+
     return render_template(
         "index.html", ideas=enriched, q=q, f_type=f_type, f_cat=f_cat, f_inv=f_inv,
         f_label=f_label, show_arch=show_arch, sort=sort_key, tag_ids=set(tag_ids),
         categories=categories, tags_all=tags_all, labels_all=labels_all,
-        types=TYPES, invest=INVEST, total=total)
+        types=TYPES, invest=INVEST, stats=stats, page=page, pages=pages, total=total,
+        page_url=page_url)
 
 
 @app.route("/idea/<int:idea_id>")
 def idea(idea_id):
     conn = db.get_db()
-    row = conn.execute("SELECT * FROM ideas WHERE id = ?", (idea_id,)).fetchone()
-    if not row:
-        abort(404)
+    row = idea_or_404(conn, idea_id)
     item = dict(row)
     item["risks"] = json.loads(item.get("risks") or "[]")
     steps = conn.execute("SELECT * FROM steps WHERE idea_id = ? ORDER BY ord, id", (idea_id,)).fetchall()
@@ -149,6 +201,7 @@ def idea(idea_id):
     current_labels = conn.execute(
         "SELECT DISTINCT l.id, l.name, l.color, l.is_archived FROM labels l "
         "JOIN idea_labels il ON il.label_id = l.id WHERE il.idea_id = ? ORDER BY l.name", (idea_id,)).fetchall()
+    is_archived = any(l["is_archived"] for l in current_labels)
     comments = conn.execute(
         "SELECT * FROM comments WHERE idea_id = ? ORDER BY created_at DESC, id DESC", (idea_id,)).fetchall()
     attachments = conn.execute(
@@ -157,8 +210,8 @@ def idea(idea_id):
     conn.close()
     return render_template(
         "idea.html", idea=item, steps=steps, tags=tags, labels_hist=labels_hist,
-        current_labels=current_labels, comments=comments, attachments=attachments,
-        labels_all=labels_all, types=TYPES, invest=INVEST)
+        current_labels=current_labels, is_archived=is_archived, comments=comments,
+        attachments=attachments, labels_all=labels_all, types=TYPES, invest=INVEST)
 
 
 @app.route("/new", methods=["GET", "POST"])
@@ -196,11 +249,47 @@ def new_idea():
     return render_template("new.html", types=TYPES, invest=INVEST)
 
 
+@app.route("/idea/<int:idea_id>/edit", methods=["POST"])
+def edit_idea(idea_id):
+    conn = db.get_db()
+    idea_or_404(conn, idea_id)
+    risks = [r.strip() for r in request.form.get("risks", "").splitlines() if r.strip()]
+    conn.execute(
+        """UPDATE ideas SET title = ?, summary = ?, type = ?, category = ?, investment = ?,
+           investment_note = ?, income_forecast = ?, time_to_money = ?, risks = ?,
+           updated_at = datetime('now') WHERE id = ?""",
+        (request.form.get("title", "").strip(), request.form.get("summary", ""),
+         request.form.get("type", ""), request.form.get("category", ""),
+         request.form.get("investment", "none"), request.form.get("investment_note", ""),
+         request.form.get("income_forecast", ""), request.form.get("time_to_money", ""),
+         json.dumps(risks, ensure_ascii=False), idea_id))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("idea", idea_id=idea_id))
+
+
+@app.route("/idea/<int:idea_id>/archive", methods=["POST"])
+def toggle_archive(idea_id):
+    conn = db.get_db()
+    idea_or_404(conn, idea_id)
+    lid = archived_label_id(conn)
+    existing = conn.execute("SELECT id FROM idea_labels WHERE idea_id = ? AND label_id = ?",
+                            (idea_id, lid)).fetchall()
+    if existing:
+        conn.execute("DELETE FROM idea_labels WHERE idea_id = ? AND label_id = ?", (idea_id, lid))
+    else:
+        conn.execute("INSERT INTO idea_labels(idea_id, label_id, comment) VALUES(?, ?, ?)",
+                     (idea_id, lid, request.form.get("comment", "").strip()))
+    touch(conn, idea_id)
+    conn.commit()
+    conn.close()
+    return redirect(url_for("idea", idea_id=idea_id))
+
+
 @app.route("/idea/<int:idea_id>/label", methods=["POST"])
 def add_label(idea_id):
     conn = db.get_db()
-    if not idea_exists(conn, idea_id):
-        abort(404)
+    idea_or_404(conn, idea_id)
     label_id = request.form.get("label_id", "")
     new_label = request.form.get("new_label", "")
     if new_label.strip():
@@ -232,8 +321,7 @@ def del_label(idea_id, il_id):
 @app.route("/idea/<int:idea_id>/tag", methods=["POST"])
 def add_tag(idea_id):
     conn = db.get_db()
-    if not idea_exists(conn, idea_id):
-        abort(404)
+    idea_or_404(conn, idea_id)
     tid = get_or_create_tag(conn, request.form.get("tag", ""))
     if tid:
         conn.execute("INSERT OR IGNORE INTO idea_tags(idea_id, tag_id) VALUES(?, ?)", (idea_id, tid))
@@ -280,11 +368,47 @@ def add_step(idea_id):
     return redirect(url_for("idea", idea_id=idea_id))
 
 
+@app.route("/step/<int:step_id>/delete", methods=["POST"])
+def del_step(step_id):
+    conn = db.get_db()
+    row = conn.execute("SELECT idea_id FROM steps WHERE id = ?", (step_id,)).fetchone()
+    if not row:
+        abort(404)
+    idea_id = row["idea_id"]
+    conn.execute("DELETE FROM steps WHERE id = ?", (step_id,))
+    touch(conn, idea_id)
+    conn.commit()
+    conn.close()
+    return redirect(url_for("idea", idea_id=idea_id))
+
+
+@app.route("/step/<int:step_id>/move", methods=["POST"])
+def move_step(step_id):
+    conn = db.get_db()
+    row = conn.execute("SELECT * FROM steps WHERE id = ?", (step_id,)).fetchone()
+    if not row:
+        abort(404)
+    direction = request.form.get("dir", "up")
+    idea_id = row["idea_id"]
+    if direction == "up":
+        other = conn.execute("SELECT * FROM steps WHERE idea_id = ? AND ord < ? ORDER BY ord DESC LIMIT 1",
+                             (idea_id, row["ord"])).fetchone()
+    else:
+        other = conn.execute("SELECT * FROM steps WHERE idea_id = ? AND ord > ? ORDER BY ord ASC LIMIT 1",
+                             (idea_id, row["ord"])).fetchone()
+    if other:
+        conn.execute("UPDATE steps SET ord = ? WHERE id = ?", (other["ord"], step_id))
+        conn.execute("UPDATE steps SET ord = ? WHERE id = ?", (row["ord"], other["id"]))
+        touch(conn, idea_id)
+        conn.commit()
+    conn.close()
+    return redirect(url_for("idea", idea_id=idea_id))
+
+
 @app.route("/idea/<int:idea_id>/upload", methods=["POST"])
 def upload(idea_id):
     conn = db.get_db()
-    if not idea_exists(conn, idea_id):
-        abort(404)
+    idea_or_404(conn, idea_id)
     os.makedirs(db.UPLOAD_DIR, exist_ok=True)
     caption = request.form.get("caption", "").strip()
     for f in request.files.getlist("files"):
@@ -334,6 +458,94 @@ def delete_idea(idea_id):
         if os.path.exists(path):
             os.remove(path)
     return redirect(url_for("index"))
+
+
+@app.route("/tags")
+def tags_page():
+    conn = db.get_db()
+    tags = conn.execute(
+        "SELECT t.*, (SELECT COUNT(*) FROM idea_tags it WHERE it.tag_id = t.id) AS cnt "
+        "FROM tags t ORDER BY cnt DESC, t.name COLLATE NOCASE").fetchall()
+    conn.close()
+    return render_template("tags.html", tags=tags)
+
+
+@app.route("/tags/<int:tag_id>/rename", methods=["POST"])
+def rename_tag(tag_id):
+    conn = db.get_db()
+    name = request.form.get("name", "").strip()
+    if name:
+        conn.execute("UPDATE tags SET name = ? WHERE id = ?", (name, tag_id))
+        conn.commit()
+    conn.close()
+    return redirect(url_for("tags_page"))
+
+
+@app.route("/tags/<int:tag_id>/delete", methods=["POST"])
+def delete_tag(tag_id):
+    conn = db.get_db()
+    conn.execute("DELETE FROM idea_tags WHERE tag_id = ?", (tag_id,))
+    conn.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("tags_page"))
+
+
+@app.route("/labels")
+def labels_page():
+    conn = db.get_db()
+    labels = conn.execute(
+        "SELECT l.*, (SELECT COUNT(*) FROM idea_labels il WHERE il.label_id = l.id) AS cnt "
+        "FROM labels l ORDER BY l.is_archived DESC, l.name COLLATE NOCASE").fetchall()
+    conn.close()
+    return render_template("labels.html", labels=labels)
+
+
+@app.route("/labels/create", methods=["POST"])
+def create_label():
+    conn = db.get_db()
+    name = request.form.get("name", "").strip()
+    if name:
+        color = request.form.get("color", "#7aa2f7").strip() or "#7aa2f7"
+        arch = 1 if request.form.get("is_archived") else 0
+        conn.execute("INSERT OR IGNORE INTO labels(name, color, is_archived) VALUES(?, ?, ?)",
+                     (name, color, arch))
+        conn.commit()
+    conn.close()
+    return redirect(url_for("labels_page"))
+
+
+@app.route("/labels/<int:label_id>/delete", methods=["POST"])
+def delete_label(label_id):
+    conn = db.get_db()
+    conn.execute("DELETE FROM idea_labels WHERE label_id = ?", (label_id,))
+    conn.execute("DELETE FROM labels WHERE id = ?", (label_id,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("labels_page"))
+
+
+@app.route("/export")
+def export_json():
+    conn = db.get_db()
+
+    def rows(sql):
+        return [dict(r) for r in conn.execute(sql)]
+
+    data = {
+        "ideas": rows("SELECT * FROM ideas ORDER BY id"),
+        "steps": rows("SELECT * FROM steps ORDER BY idea_id, ord, id"),
+        "tags": rows("SELECT * FROM tags ORDER BY id"),
+        "idea_tags": rows("SELECT * FROM idea_tags"),
+        "labels": rows("SELECT * FROM labels ORDER BY id"),
+        "idea_labels": rows("SELECT * FROM idea_labels ORDER BY id"),
+        "comments": rows("SELECT * FROM comments ORDER BY id"),
+        "attachments": rows("SELECT * FROM attachments ORDER BY id"),
+    }
+    conn.close()
+    return Response(json.dumps(data, ensure_ascii=False, indent=1, default=str),
+                    mimetype="application/json",
+                    headers={"Content-Disposition": "attachment; filename=drmMoneyMaker-export.json"})
 
 
 @app.route("/uploads/<path:name>")

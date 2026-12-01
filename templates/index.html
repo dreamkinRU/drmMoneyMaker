@@ -1,9 +1,17 @@
 {% extends "base.html" %}
 {% block content %}
+<section class="panel stats">
+  <span class="badge big">Всего: {{ stats.total }}</span>
+  <a class="badge big link" href="{{ url_for('index', label='archived') }}">В архиве: {{ stats.archived }}</a>
+  {% for r in stats.by_type %}<a class="badge big link" href="{{ url_for('index', type=r.type) }}">{{ types.get(r.type, r.type) }}: {{ r.c }}</a>{% endfor %}
+  {% for r in stats.by_invest %}<a class="badge big link" href="{{ url_for('index', invest=r.investment) }}">{{ invest.get(r.investment, r.investment) }}: {{ r.c }}</a>{% endfor %}
+  {% for r in stats.by_category %}<a class="badge big link" href="{{ url_for('index', category=r.category) }}">{{ r.category }}: {{ r.c }}</a>{% endfor %}
+</section>
+
 <section class="panel filters">
   <form method="get" action="{{ url_for('index') }}">
     <div class="frow">
-      <input class="grow" type="search" name="q" value="{{ q }}" placeholder="Поиск по названию, описанию, вложениям…">
+      <input class="grow" id="q" type="search" name="q" value="{{ q }}" placeholder="Поиск по названию, описанию, вложениям и шагам… (клавиша /)">
       <select name="type">
         <option value="">Тип: все</option>
         {% for k, v in types.items() %}<option value="{{ k }}" {% if f_type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
@@ -35,7 +43,7 @@
       {% for t in tags_all %}
       <label class="chip"><input type="checkbox" name="tag" value="{{ t.id }}" {% if t.id in tag_ids %}checked{% endif %}><span class="dot" style="background:{{ t.color }}"></span>{{ t.name }}</label>
       {% endfor %}
-      {% if not tags_all %}<span class="muted">пока нет тегов</span>{% endif %}
+      {% if not tags_all %}<span class="muted">пока нет тегов — <a href="{{ url_for('tags_page') }}">создать</a></span>{% endif %}
     </div>
     <div class="frow">
       <label class="chip"><input type="checkbox" name="show_archived" value="1" {% if show_arch %}checked{% endif %}> Показать архивные</label>
@@ -43,7 +51,7 @@
   </form>
 </section>
 
-<p class="muted">Найдено: {{ ideas|length }} из {{ total }}</p>
+<p class="muted">Найдено: {{ total }} · страница {{ page }} из {{ pages }}</p>
 
 <section class="grid">
   {% for idea, tags, labels in ideas %}
@@ -63,4 +71,12 @@
   <p class="muted">Ничего не найдено. <a href="{{ url_for('index') }}">Сбросить фильтры</a></p>
   {% endfor %}
 </section>
+
+{% if pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}<a class="btn ghost" href="{{ page_url(page - 1) }}">← назад</a>{% endif %}
+  <span class="muted">стр. {{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn ghost" href="{{ page_url(page + 1) }}">вперёд →</a>{% endif %}
+</nav>
+{% endif %}
 {% endblock %}

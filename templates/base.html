@@ -12,11 +12,15 @@
     <nav>
       <a href="{{ url_for('index') }}">Все идеи</a>
       <a href="{{ url_for('new_idea') }}">+ Новая идея</a>
+      <a href="{{ url_for('tags_page') }}">Теги</a>
+      <a href="{{ url_for('labels_page') }}">Метки</a>
+      <a href="{{ url_for('export_json') }}">Экспорт JSON</a>
     </nav>
   </header>
   <main class="container">
     {% block content %}{% endblock %}
   </main>
-  <footer class="footer">Локальная база знаний · SQLite (data/app.db) + файлы в uploads/</footer>
+  <footer class="footer">Локальная база знаний · SQLite (data/app.db) + файлы в uploads/ · обновление: ./update.sh</footer>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
