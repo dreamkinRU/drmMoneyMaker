@@ -74,8 +74,10 @@ python seed/seed.py          # заполнить локальную БД
 python export_static.py      # сгенерировать папку site/
 ```
 
-Папка `site/` (в .gitignore) целиком заливается в свой репозиторий `dreamkinRU.github.io`
-(ветка `main`, корень или подпапка) — это делает владелец аккаунта со своей машины:
+Папка `site/` (в .gitignore) целиком заливается в свой Pages-репозиторий — это делает владелец аккаунта со своей машины.
+Готовый one-liner для этого: `./deploy_pages.sh` (сид → экспорт → пуш ветки `gh-pages`; Pages включается в Settings → Pages → gh-pages / root, сайт будет на https://dreamkinru.github.io/drmMoneyMaker/).
+
+Ручной вариант — залить `site/` в репозиторий `dreamkinRU.github.io` (ветка `main`, корень или подпапка):
 
 ```bash
 cp -r site/* /путь/к/клону/dreamkinRU.github.io/
