@@ -166,3 +166,24 @@ if (dz) {
     fetch(dz.dataset.url, { method: "POST", body: fd }).then(function () { location.reload(); });
   });
 }
+
+// /orders: ajax filter — обновляем только ленту справа, без перезагрузки страницы
+var oform = document.getElementById("orders-filter-form");
+if (oform) {
+  var applyOrders = function () {
+    var qs = new URLSearchParams(new FormData(oform)).toString();
+    var url = oform.getAttribute("action") + (qs ? "?" + qs : "");
+    fetch(url, { headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        var w = doc.getElementById("ofeed-wrap"), live = document.getElementById("ofeed-wrap");
+        if (w && live) live.innerHTML = w.innerHTML;
+        history.replaceState(null, "", url);
+      });
+  };
+  oform.addEventListener("change", function (e) {
+    if (e.target && e.target.matches("input, select")) applyOrders();
+  });
+  oform.addEventListener("submit", function (e) { e.preventDefault(); applyOrders(); });
+}

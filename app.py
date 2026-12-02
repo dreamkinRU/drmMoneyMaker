@@ -1215,6 +1215,12 @@ def orders_page():
     n_all = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 0").fetchone()[0]
     n_dup = conn.execute("SELECT COALESCE(SUM(c), 0) FROM (SELECT COUNT(*) c FROM orders WHERE rejected = 0 GROUP BY ulower(title) HAVING COUNT(*) > 1)").fetchone()[0]
     conn.close()
+    if request.headers.get("X-Requested-With") == "fetch":
+        return render_template("orders_feed.html", orders=rows, cat_counts=cat_counts,
+                               invest_opts=INVEST, auto_opts=AUTOMATION,
+                               pages=pages, page=page, total=total,
+                               prev_url=prev_url if page > 1 else "",
+                               next_url=next_url if page < pages else "")
     return render_template("orders.html", orders=rows, meta=meta, q=q,
                            srcs_f=srcs_f, cats_f=cats_f, invest_f=invest_f, auto_f=auto_f,
                            status_f=status_f, budget_only=budget_only, show_rej=show_rej,

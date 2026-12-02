@@ -14,14 +14,14 @@
   <div style="display:flex;gap:8px;align-items:center">
   <form method="post" action="{{ url_for('orders_settings') }}" class="inline-form" style="margin:0">
     <label class="muted small">сорт.:
-      <select name="sort" onchange="this.form.submit()">
+      <select name="sort">
         {% for sk, sl in [('new', 'сначала новые'), ('old', 'сначала старые'), ('title', 'по названию')] %}
         <option value="{{ sk }}" {% if ord_sort == sk %}selected{% endif %}>{{ sl }}</option>
         {% endfor %}
       </select>
     </label>
     <label class="muted small">на стр.:
-      <select name="per_page" onchange="this.form.submit()">
+      <select name="per_page">
         {% for pp, pl in [(50, '50'), (100, '100'), (300, '300'), (1000, '1000'), (0, 'все')] %}
         <option value="{{ pp }}" {% if per_page == pp %}selected{% endif %}>{{ pl }}</option>
         {% endfor %}
@@ -37,42 +37,42 @@
 <form method="get" action="{{ url_for('orders_page') }}" id="orders-filter-form" onsubmit="sessionStorage.setItem('pg_scroll', window.scrollY)">
 <div class="orders-layout">
   <aside class="oftree panel">
-    <input name="q" value="{{ q }}" placeholder="Поиск по тексту…" style="width:100%" onchange="this.form.submit()">
-    <label class="muted small" style="display:block;margin:8px 0 2px"><input type="checkbox" name="budget" value="1" {% if budget_only %}checked{% endif %} onchange="this.form.submit()"> только с бюджетом</label>
-    <label class="muted small" style="display:block;margin:2px 0"><input type="checkbox" name="rej" value="1" {% if show_rej %}checked{% endif %} onchange="this.form.submit()"> показать отклонённые ({{ n_rej }})</label>
-    <label class="muted small" style="display:block;margin:2px 0"><input type="checkbox" name="dup" value="1" {% if dup_only %}checked{% endif %} onchange="this.form.submit()"> только дубли по названию ({{ n_dup }})</label>
+    <input name="q" value="{{ q }}" placeholder="Поиск по тексту…" style="width:100%">
+    <label class="muted small" style="display:block;margin:8px 0 2px"><input type="checkbox" name="budget" value="1" {% if budget_only %}checked{% endif %}> только с бюджетом</label>
+    <label class="muted small" style="display:block;margin:2px 0"><input type="checkbox" name="rej" value="1" {% if show_rej %}checked{% endif %}> показать отклонённые ({{ n_rej }})</label>
+    <label class="muted small" style="display:block;margin:2px 0"><input type="checkbox" name="dup" value="1" {% if dup_only %}checked{% endif %}> только дубли по названию ({{ n_dup }})</label>
 
     <details open><summary>Статус ({{ status_counts.get('new', 0) + status_counts.get('viewed', 0) }})</summary>
       {% for v in ['new', 'viewed'] %}
-      <label class="ftree-item"><input type="checkbox" name="status" value="{{ v }}" {% if v in status_f %}checked{% endif %} onchange="this.form.submit()">
+      <label class="ftree-item"><input type="checkbox" name="status" value="{{ v }}" {% if v in status_f %}checked{% endif %}>
         <span>{{ 'новые' if v == 'new' else 'прочитанные' }}</span><span class="muted small">{{ status_counts.get(v, 0) }}</span></label>
       {% endfor %}
     </details>
 
     <details open><summary>Ниша</summary>
       {% for v, c in cat_counts.items() %}
-      <label class="ftree-item"><input type="checkbox" name="cat" value="{{ v }}" {% if v in cats_f %}checked{% endif %} onchange="this.form.submit()">
+      <label class="ftree-item"><input type="checkbox" name="cat" value="{{ v }}" {% if v in cats_f %}checked{% endif %}>
         <span>{{ v }}</span><span class="muted small">{{ c }}</span></label>
       {% endfor %}
     </details>
 
     <details open><summary>Вложения</summary>
       {% for v in invest_opts %}
-      <label class="ftree-item"><input type="checkbox" name="invest" value="{{ v }}" {% if v in invest_f %}checked{% endif %} onchange="this.form.submit()">
+      <label class="ftree-item"><input type="checkbox" name="invest" value="{{ v }}" {% if v in invest_f %}checked{% endif %}>
         <span>{{ v }}</span><span class="muted small">{{ invest_counts.get(v, 0) }}</span></label>
       {% endfor %}
     </details>
 
     <details open><summary>Автоматизация</summary>
       {% for v in auto_opts %}
-      <label class="ftree-item"><input type="checkbox" name="auto" value="{{ v }}" {% if v in auto_f %}checked{% endif %} onchange="this.form.submit()">
+      <label class="ftree-item"><input type="checkbox" name="auto" value="{{ v }}" {% if v in auto_f %}checked{% endif %}>
         <span>{{ v }}</span><span class="muted small">{{ auto_counts.get(v, 0) }}</span></label>
       {% endfor %}
     </details>
 
     <details open><summary>Источники ({{ src_tree|length }})</summary>
       {% for v, c in src_tree %}
-      <label class="ftree-item"><input type="checkbox" name="src" value="{{ v }}" {% if v in srcs_f %}checked{% endif %} onchange="this.form.submit()">
+      <label class="ftree-item"><input type="checkbox" name="src" value="{{ v }}" {% if v in srcs_f %}checked{% endif %}>
         <span>{{ v }}</span><span class="muted small">{{ c }}</span></label>
       {% endfor %}
     </details>
@@ -82,72 +82,7 @@
     {% endif %}
   </aside>
 
-  <div class="ofeed">
-    {% for o in orders %}
-    <article class="ocard panel {% if o.rejected %}rejected-row{% endif %} {% if o.status == 'new' and not o.rejected %}new-card{% endif %}">
-      <div class="ocard-top">
-        <span class="dot" style="background:{% if o.rejected %}var(--red){% elif o.status == 'new' %}var(--green){% else %}var(--muted){% endif %}"></span>
-        <span class="muted small">{{ o.source }}</span>
-        <span class="muted small">{{ o.published }}</span>
-        <span class="muted small" style="margin-left:auto">загружен {{ o.fetched_at }}</span>
-      </div>
-      <h3 class="ocard-title"><a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.title }}</a></h3>
-      {% if o.descr %}<p class="muted ocard-descr">{{ o.descr[:400] }}{% if o.descr|length > 400 %}…{% endif %}</p>{% endif %}
-      <div class="ocard-badges">
-        <span class="fchip">{{ o.cat or "—" }}</span>
-        <span class="fchip" title="вложения">💰 {{ o.invest or "—" }}</span>
-        <span class="fchip" title="автоматизация">🤖 {{ o.auto or "—" }}</span>
-        {% if o.budget %}<span class="fchip" style="border-color:var(--green);color:var(--green)">{{ o.budget }}</span>{% endif %}
-        {% if o.status == 'new' and not o.rejected %}<span class="fchip" style="border-color:var(--green);color:var(--green)">новый</span>{% endif %}
-        {% if o.note %}<span class="fchip" title="заметка">📝 {{ o.note }}</span>{% endif %}
-      </div>
-      <div class="ocard-actions">
-        {% if not o.rejected and o.status == 'new' %}
-          <form method="post" action="{{ url_for('view_order', oid=o.id) }}" class="inline-form" style="margin:0"><button type="submit" class="btn ghost" title="Прочитан">👁</button></form>
-        {% endif %}
-        <button type="button" class="btn ghost" title="Полки/заметка" onclick="var r=document.getElementById('oe{{ o.id }}'); r.style.display = r.style.display==='none'?'block':'none'">✎</button>
-        {% if o.rejected %}
-          <form method="post" action="{{ url_for('restore_order', oid=o.id) }}" class="inline-form" style="margin:0"><button type="submit" class="btn ghost" title="Вернуть">↩</button></form>
-        {% else %}
-          <form method="post" action="{{ url_for('reject_order', oid=o.id) }}" class="inline-form" style="margin:0"><button type="submit" class="btn danger-btn" title="Отклонить">✕</button></form>
-        {% endif %}
-      </div>
-      <div id="oe{{ o.id }}" class="ocard-edit" style="display:none">
-        <form method="post" action="{{ url_for('order_meta', oid=o.id) }}" class="inline-form" style="margin:0">
-          <select name="cat" style="width:170px">
-            <option value="">— ниша —</option>
-            {% for v in cat_counts %}<option value="{{ v }}" {% if o.cat == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
-            <option value="другое" {% if o.cat == 'другое' %}selected{% endif %}>другое</option>
-          </select>
-          <select name="invest" style="width:120px">
-            {% for v in invest_opts %}<option value="{{ v }}" {% if o.invest == v %}selected{% endif %}>влож: {{ v }}</option>{% endfor %}
-          </select>
-          <select name="auto" style="width:130px">
-            {% for v in auto_opts %}<option value="{{ v }}" {% if o.auto == v %}selected{% endif %}>авто: {{ v }}</option>{% endfor %}
-          </select>
-          <select name="status" style="width:130px">
-            <option value="new" {% if o.status == 'new' %}selected{% endif %}>новый</option>
-            <option value="viewed" {% if o.status == 'viewed' %}selected{% endif %}>прочитан</option>
-          </select>
-          <input name="note" value="{{ o.note }}" placeholder="заметка…" style="width:200px">
-          <button type="submit">OK</button>
-        </form>
-      </div>
-    </article>
-    {% else %}
-      <div class="panel muted">Заказов нет по фильтру — нажмите «⟳ Обновить заказы» или сбросьте фильтры.</div>
-    {% endfor %}
-  </div>
+  {% include "orders_feed.html" %}
 </div>
 </form>
-
-{% if pages > 1 %}
-<div class="pagination" style="margin-top:10px">
-  {% if prev_url %}<a class="txt-btn" href="{{ prev_url }}">← назад</a>{% endif %}
-  <span class="muted small">стр. {{ page }} из {{ pages }} · всего {{ total }}</span>
-  {% if next_url %}<a class="txt-btn" href="{{ next_url }}">вперёд →</a>{% endif %}
-</div>
-{% elif total %}
-<div class="pagination" style="margin-top:10px"><span class="muted small">показано {{ orders|length }} из {{ total }}</span></div>
-{% endif %}
 {% endblock %}

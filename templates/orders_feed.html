@@ -1,0 +1,68 @@
+<div class="ofeed" id="ofeed-wrap">
+    {% for o in orders %}
+    <article class="ocard panel {% if o.rejected %}rejected-row{% endif %} {% if o.status == 'new' and not o.rejected %}new-card{% endif %}">
+      <div class="ocard-top">
+        <span class="dot" style="background:{% if o.rejected %}var(--red){% elif o.status == 'new' %}var(--green){% else %}var(--muted){% endif %}"></span>
+        <span class="muted small">{{ o.source }}</span>
+        <span class="muted small">{{ o.published }}</span>
+        <span class="muted small" style="margin-left:auto">загружен {{ o.fetched_at }}</span>
+      </div>
+      <h3 class="ocard-title"><a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.title }}</a></h3>
+      {% if o.descr %}<p class="muted ocard-descr">{{ o.descr[:400] }}{% if o.descr|length > 400 %}…{% endif %}</p>{% endif %}
+      <div class="ocard-badges">
+        <span class="fchip">{{ o.cat or "—" }}</span>
+        <span class="fchip" title="вложения">💰 {{ o.invest or "—" }}</span>
+        <span class="fchip" title="автоматизация">🤖 {{ o.auto or "—" }}</span>
+        {% if o.budget %}<span class="fchip" style="border-color:var(--green);color:var(--green)">{{ o.budget }}</span>{% endif %}
+        {% if o.status == 'new' and not o.rejected %}<span class="fchip" style="border-color:var(--green);color:var(--green)">новый</span>{% endif %}
+        {% if o.note %}<span class="fchip" title="заметка">📝 {{ o.note }}</span>{% endif %}
+      </div>
+      <div class="ocard-actions">
+        {% if not o.rejected and o.status == 'new' %}
+          <form method="post" action="{{ url_for('view_order', oid=o.id) }}" class="inline-form" style="margin:0"><button type="submit" class="btn ghost" title="Прочитан">👁</button></form>
+        {% endif %}
+        <button type="button" class="btn ghost" title="Полки/заметка" onclick="var r=document.getElementById('oe{{ o.id }}'); r.style.display = r.style.display==='none'?'block':'none'">✎</button>
+        {% if o.rejected %}
+          <form method="post" action="{{ url_for('restore_order', oid=o.id) }}" class="inline-form" style="margin:0"><button type="submit" class="btn ghost" title="Вернуть">↩</button></form>
+        {% else %}
+          <form method="post" action="{{ url_for('reject_order', oid=o.id) }}" class="inline-form" style="margin:0"><button type="submit" class="btn danger-btn" title="Отклонить">✕</button></form>
+        {% endif %}
+      </div>
+      <div id="oe{{ o.id }}" class="ocard-edit" style="display:none">
+        <form method="post" action="{{ url_for('order_meta', oid=o.id) }}" class="inline-form" style="margin:0">
+          <select name="cat" style="width:170px">
+            <option value="">— ниша —</option>
+            {% for v in cat_counts %}<option value="{{ v }}" {% if o.cat == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+            <option value="другое" {% if o.cat == 'другое' %}selected{% endif %}>другое</option>
+          </select>
+          <select name="invest" style="width:120px">
+            {% for v in invest_opts %}<option value="{{ v }}" {% if o.invest == v %}selected{% endif %}>влож: {{ v }}</option>{% endfor %}
+          </select>
+          <select name="auto" style="width:130px">
+            {% for v in auto_opts %}<option value="{{ v }}" {% if o.auto == v %}selected{% endif %}>авто: {{ v }}</option>{% endfor %}
+          </select>
+          <select name="status" style="width:130px">
+            <option value="new" {% if o.status == 'new' %}selected{% endif %}>новый</option>
+            <option value="viewed" {% if o.status == 'viewed' %}selected{% endif %}>прочитан</option>
+          </select>
+          <input name="note" value="{{ o.note }}" placeholder="заметка…" style="width:200px">
+          <button type="submit">OK</button>
+        </form>
+      </div>
+    </article>
+    {% else %}
+      <div class="panel muted">Заказов нет по фильтру — нажмите «⟳ Обновить заказы» или сбросьте фильтры.</div>
+    {% endfor %}
+  </div>
+</div>
+{% if pages > 1 %}
+<div class="pagination" style="margin-top:10px">
+  {% if prev_url %}<a class="txt-btn" href="{{ prev_url }}">← назад</a>{% endif %}
+  <span class="muted small">стр. {{ page }} из {{ pages }} · всего {{ total }}</span>
+  {% if next_url %}<a class="txt-btn" href="{{ next_url }}">вперёд →</a>{% endif %}
+</div>
+{% elif total %}
+<div class="pagination" style="margin-top:10px"><span class="muted small">показано {{ orders|length }} из {{ total }}</span></div>
+{% endif %}
+
+</div>

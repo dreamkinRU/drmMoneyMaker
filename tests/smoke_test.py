@@ -562,4 +562,17 @@ msg = q1("SELECT v FROM kv WHERE k = 'orders_last_msg'")
 assert "без данных" in msg and "src-x" in msg, "per-source errors visible in refresh msg: " + msg
 S.LAST_ERRORS = []
 
+# /orders: ajax-фильтрация отдаёт только фрагмент ленты (без полной страницы)
+r = c.get("/orders", headers={"X-Requested-With": "fetch"})
+h = r.get_data(as_text=True)
+assert r.status_code == 200 and 'id="ofeed-wrap"' in h and "<html" not in h, "ajax returns feed partial only"
+r = c.get("/orders?src=hh.ru", headers={"X-Requested-With": "fetch"})
+assert "Вакансия 0" in r.get_data(as_text=True), "ajax partial respects src filter"
+r = c.get("/orders")
+h = r.get_data(as_text=True)
+assert 'id="ofeed-wrap"' in h and "orders_feed.html" not in h, "full page includes feed via partial"
+assert 'onchange="this.form.submit()"' not in h, "no inline submits left in orders filters"
+js2 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "static", "app.js"), encoding="utf-8").read()
+assert "orders-filter-form" in js2 and "applyOrders" in js2, "ajax filter handler in app.js"
+
 print("smoke OK, total ideas:", TOTAL)
