@@ -886,21 +886,36 @@ def test_source(src_id):
     if not s:
         conn.close()
         abort(404)
-    kind = scraper.detect_kind(s["url"], s["kind"])
     base = scraper._base_of(s["url"])
     try:
         req = urllib.request.Request(s["url"], headers=scraper.UA)
         with urllib.request.urlopen(req, timeout=12) as r:
             data = r.read()
-        items = scraper._parse_by(kind, data, base, 100)
-        conn.execute("UPDATE sources SET last_checked = datetime('now'), last_test = datetime('now'), "
-                     "last_test_n = ?, last_test_err = '' WHERE id = ?", (len(items), src_id))
-        msg = "\u0422\u0435\u0441\u0442 «%s»: \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043d\u043e \u0438\u0442\u0435\u043c\u043e\u0432: %d" % (s["name"], len(items))
+        best = []
+        tried = []
+        for k in dict.fromkeys([scraper.detect_kind(s["url"], s["kind"]), "rss", "tg", "tasks"]):
+            try:
+                items = scraper._parse_by(k, data, base, 100)
+                tried.append("%s:%d" % (k, len(items)))
+                if len(items) > len(best):
+                    best = items
+            except Exception:
+                tried.append("%s:err" % k)
+        if best:
+            conn.execute("UPDATE sources SET last_checked = datetime('now'), last_test = datetime('now'), "
+                         "last_test_n = ?, last_test_err = '' WHERE id = ?", (len(best), src_id))
+            msg = "\u0422\u0435\u0441\u0442 \u00ab%s\u00bb: OK, \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432: %d (%s)" % (s["name"], len(best), ", ".join(tried))
+        else:
+            warn = "HTTP 200, %d \u041a\u0411, \u043f\u0430\u0440\u0441\u0435\u0440\u044b \u043d\u0435 \u043d\u0430\u0448\u043b\u0438 \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u044b (%s) \u2014 \u043d\u0443\u0436\u0435\u043d RSS/API/tg-\u0432\u0438\u0434\u0436\u0435\u0442" % (
+                len(data) // 1024, ", ".join(tried))
+            conn.execute("UPDATE sources SET last_checked = datetime('now'), last_test = datetime('now'), "
+                         "last_test_n = 0, last_test_err = ? WHERE id = ?", (warn[:200], src_id))
+            msg = "\u0422\u0435\u0441\u0442 \u00ab%s\u00bb: \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430, \u044d\u043b\u0435\u043c\u0435\u043d\u0442\u043e\u0432 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e" % s["name"]
     except Exception as e:
         err = str(e)[:200]
         conn.execute("UPDATE sources SET last_test = datetime('now'), last_test_n = 0, "
                      "last_test_err = ? WHERE id = ?", (err, src_id))
-        msg = "\u0422\u0435\u0441\u0442 «%s»: \u043e\u0448\u0438\u0431\u043a\u0430 \u2014 %s" % (s["name"], err)
+        msg = "\u0422\u0435\u0441\u0442 \u00ab%s\u00bb: \u043e\u0448\u0438\u0431\u043a\u0430 \u2014 %s" % (s["name"], err)
     conn.commit()
     conn.close()
     return redirect(url_for("sources_page", msg=msg))

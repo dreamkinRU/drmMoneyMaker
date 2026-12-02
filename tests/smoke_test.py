@@ -256,7 +256,8 @@ r = c.get("/sources")
 html = r.get_data(as_text=True)
 assert r.status_code == 200 and "Источники" in html, "sources page"
 n_src0 = q1("SELECT COUNT(*) FROM sources")
-assert n_src0 >= 100, "default sources seeded (100+)"
+assert n_src0 >= 50, "default sources seeded (job-focused list)"
+assert q1("SELECT COUNT(*) FROM sources WHERE url IN ('https://aliexpress.ru', 'https://zakupki.gov.ru', 'https://www.upwork.com', 'https://www.avito.ru', 'https://www.fiverr.com')") == 0, "non-job sources removed"
 r = c.post("/sources", data={"name": "ci-источник", "url": "https://example.com/ci", "note": "smoke", "kind": "биржа", "active": "on"})
 assert r.status_code == 302
 html = c.get("/sources").get_data(as_text=True)
