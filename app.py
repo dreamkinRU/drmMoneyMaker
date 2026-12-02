@@ -1301,41 +1301,6 @@ def orders_refresh():
     return redirect(url_for("orders_page"))
 
 
-@app.route("/vacancies")
-def vacancies_page():
-    text = request.args.get("text", "").strip()
-    area = request.args.get("area", "").strip()
-    industry = request.args.get("industry", "").strip()
-    areas, industries = scraper.hh_dicts()
-    conn = db.get_db()
-    meta = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
-    n_hh = conn.execute("SELECT COUNT(*) FROM orders WHERE source = 'hh.ru'").fetchone()[0]
-    conn.close()
-    return render_template("vacancies.html", areas=areas, industries=industries,
-                           text=text, area=area, industry=industry, meta=meta, n_hh=n_hh)
-
-
-@app.route("/vacancies/load", methods=["POST"])
-def vacancies_load():
-    text = request.form.get("text", "").strip()
-    area = request.form.get("area", "").strip()
-    industry = request.form.get("industry", "").strip()
-    try:
-        vacancies = scraper.fetch_hh_vacancies(text=text, area=area, industry=industry)
-        new = scraper.save_orders("hh.ru", vacancies)
-        flt = ", ".join(x for x in [
-            ("\u0442\u0435\u043a\u0441\u0442 \u00ab%s\u00bb" % text) if text else "",
-            ("\u0440\u0435\u0433\u0438\u043e\u043d %s" % area) if area else "",
-            ("\u0441\u0444\u0435\u0440\u0430 %s" % industry) if industry else "",
-        ] if x) or "\u0432\u0441\u0435 \u0432\u0430\u043a\u0430\u043d\u0441\u0438\u0438"
-        scraper.set_kv("vac_last_msg", "hh.ru: \u043d\u0430\u0439\u0434\u0435\u043d\u043e %d, \u043d\u043e\u0432\u044b\u0445 %d \u00b7 \u0444\u0438\u043b\u044c\u0442\u0440: %s" % (len(vacancies), new, flt))
-        scraper.set_kv("vac_last_error", "")
-    except Exception as e:
-        scraper.set_kv("vac_last_msg", "")
-        scraper.set_kv("vac_last_error", str(e)[:300])
-    return redirect(url_for("vacancies_page", text=text, area=area, industry=industry))
-
-
 @app.route("/gallery")
 def gallery():
     conn = db.get_db()

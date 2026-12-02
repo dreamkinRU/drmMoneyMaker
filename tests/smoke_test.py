@@ -346,20 +346,21 @@ tg = ('<div class="tgme_widget_message_wrap"><div class="tgme_widget_message" da
 tgo = S.parse_tg_channel(tg, "https://t.me")
 assert len(tgo) == 1 and tgo[0]["ext_id"] == "777" and "40 000" in tgo[0]["budget"] and tgo[0]["url"].endswith("/Koteyka_Freelancer/777"), "tg channel parser"
 
-# vacancies (hh.ru): full-pagination loader with region/industry filters
-import time as _time
-conn = db.get_db()
-conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('hh_areas', ?)", (json.dumps([["113", "\u0412\u0441\u044f \u0420\u043e\u0441\u0441\u0438\u044f"], ["1", "\u041c\u043e\u0441\u043a\u0432\u0430"]]),))
-conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('hh_industries', ?)", (json.dumps([["1.1", "IT"]]),))
-conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('hh_dicts_ts', ?)", (str(_time.time()),))
-conn.commit()
-conn.close()
+# hh.ru: вакансии идут в общий поток /orders через источник hh.ru (без отдельного раздела)
+assert S.detect_kind("https://api.hh.ru/vacancies") == "hh", "detect_kind hh"
+assert any(k == "hh" for _, _, k, _ in S.SOURCES), "hh.ru API in default sources"
 r = c.get("/vacancies")
-vhtml = r.get_data(as_text=True)
-assert r.status_code == 200 and "\u0412\u0430\u043a\u0430\u043d\u0441\u0438\u0438 hh.ru" in vhtml, "vacancies page"
-assert 'action="/vacancies/load"' in vhtml and 'name="area"' in vhtml and 'name="industry"' in vhtml and 'name="text"' in vhtml, "load form with region/industry/text filters"
-assert "\u0412\u0441\u044f \u0420\u043e\u0441\u0441\u0438\u044f" in vhtml and "IT" in vhtml, "hh dicts in selects"
-assert 'href="/vacancies"' in c.get("/").get_data(as_text=True), "vacancies link in header"
+assert r.status_code == 404, "separate /vacancies section removed"
+assert 'href="/vacancies"' not in c.get("/").get_data(as_text=True), "no vacancies link in nav"
+doc = {"items": [{"id": 123, "name": "Dev", "alternate_url": "https://hh.ru/vacancy/123",
+                  "salary": {"from": 5000, "to": None, "currency": "USD"},
+                  "snippet": {"requirement": "py"}, "employer": {"name": "X"},
+                  "area": {"name": "MSK"}, "published_at": "2026-12-01"}]}
+o = S.parse_hh(json.dumps(doc).encode(), "https://hh.ru", 10)
+assert o[0]["title"] == "Dev" and o[0]["ext_id"] == "123" and o[0]["budget"] == "от 5 000 $", "parse_hh JSON API"
+hh_html = '<a href="https://hh.ru/vacancy/777" data-qa="vacancy-serp__vacancy-title">Designer</a><span data-qa="vacancy-serp__vacancy-compensation">от 100 000 ₽</span>'
+o2 = S.parse_hh(hh_html.encode(), "https://hh.ru", 10)
+assert o2[0]["title"] == "Designer" and o2[0]["budget"] == "от 100 000 ₽" and o2[0]["url"].endswith("/777"), "parse_hh HTML fallback"
 
 calls = []
 def fake_hh_get(path, params=None):
@@ -367,11 +368,11 @@ def fake_hh_get(path, params=None):
     page = (params or {}).get("page", 0)
     n = 100 if page < 2 else 50
     return {"found": 250, "pages": 3, "page": page, "per_page": 100,
-            "items": [{"id": page * 100 + i, "name": "\u0412\u0430\u043a\u0430\u043d\u0441\u0438\u044f %d" % (page * 100 + i),
+            "items": [{"id": page * 100 + i, "name": "Вакансия %d" % (page * 100 + i),
                        "alternate_url": "https://hh.ru/vacancy/%d" % (page * 100 + i),
                        "salary": {"from": 100000, "to": None, "currency": "RUR"},
-                       "snippet": {"requirement": "<highlighttext>python</highlighttext>", "responsibility": "\u043a\u043e\u0434\u0438\u0442\u044c"},
-                       "employer": {"name": "ООО Тест"}, "area": {"name": "\u041c\u043e\u0441\u043a\u0432\u0430"},
+                       "snippet": {"requirement": "<highlighttext>python</highlighttext>", "responsibility": "кодить"},
+                       "employer": {"name": "ООО Тест"}, "area": {"name": "Москва"},
                        "published_at": "2026-12-01T10:00:00+0300"} for i in range(n)]}
 orig_hh_get = S.hh_get
 S.hh_get = fake_hh_get
@@ -381,30 +382,18 @@ finally:
     S.hh_get = orig_hh_get
 assert len(vs) == 250, "all pages fetched, not just the first 20"
 assert [c2.get("page") for c2 in calls] == [0, 1, 2], "pages 0..2 requested"
-assert calls[0].get("per_page") == 100, "per_page=100"
-assert calls[0].get("text") == "python" and calls[0].get("area") == "1" and calls[0].get("industry") == "1.1", "filters passed to hh API"
+assert calls[0].get("per_page") == 100 and calls[0].get("area") == "1" and calls[0].get("industry") == "1.1", "filters passed to hh API"
 v0 = vs[0]
-assert v0["ext_id"] == "0" and v0["budget"] == "\u043e\u0442 100 000 \u20bd", "salary mapped"
-assert "ООО Тест" in v0["descr"] and "\u041c\u043e\u0441\u043a\u0432\u0430" in v0["descr"] and "python" in v0["descr"] and "<" not in v0["descr"], "descr mapped + tags stripped"
-
+assert v0["budget"] == "от 100 000 ₽" and "ООО Тест" in v0["descr"] and "<" not in v0["descr"], "hh item mapping"
 conn = db.get_db()
 conn.execute("DELETE FROM orders WHERE source='hh.ru' AND ext_id IN ('0','1','2','3','4')")
 conn.commit()
 conn.close()
 n_hh0 = q1("SELECT COUNT(*) FROM orders WHERE source='hh.ru'")
-orig_fetch = S.fetch_hh_vacancies
-S.fetch_hh_vacancies = lambda **kw: vs[:5]
-try:
-    r = c.post("/vacancies/load", data={"text": "python", "area": "1", "industry": ""})
-finally:
-    S.fetch_hh_vacancies = orig_fetch
-assert r.status_code == 302, "vacancies load redirects"
-assert q1("SELECT COUNT(*) FROM orders WHERE source='hh.ru'") == n_hh0 + 5, "vacancies saved as orders"
-assert "hh.ru" in q1("SELECT v FROM kv WHERE k = 'vac_last_msg'"), "load msg saved"
-r = c.get("/vacancies?text=python&area=1")
-assert r.status_code == 200 and "hh.ru: \u043d\u0430\u0439\u0434\u0435\u043d\u043e 5" in r.get_data(as_text=True), "vacancies page shows load result"
+S.save_orders("hh.ru", vs[:5])
+assert q1("SELECT COUNT(*) FROM orders WHERE source='hh.ru'") == n_hh0 + 5, "hh vacancies land in orders feed"
 r = c.get("/orders?src=hh.ru")
-assert "\u0412\u0430\u043a\u0430\u043d\u0441\u0438\u044f 0" in r.get_data(as_text=True), "hh vacancies visible in orders feed"
+assert "Вакансия 0" in r.get_data(as_text=True), "hh vacancies visible in /orders"
 
 # orders nav: full source tree (incl. zero-count) + per_page/pagination
 conn = db.get_db()

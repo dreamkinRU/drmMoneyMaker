@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 import db
 
 SOURCES = [
+    ("hh.ru \u2014 API \u0432\u0430\u043a\u0430\u043d\u0441\u0438\u0439", "https://api.hh.ru/vacancies?per_page=100&order_by=published_at", "hh", "https://hh.ru"),
     ("TG-канал @Koteyka_Freelancer (заказы)", "https://t.me/s/Koteyka_Freelancer", "tg", "https://t.me"),
     ("TG-канал @from_home (заказы на дому)", "https://t.me/s/from_home", "tg", "https://t.me"),
     ("Habr Freelance RSS", "https://freelance.habr.com/tasks/rss", "rss", "https://freelance.habr.com"),
@@ -133,6 +134,8 @@ def _base_of(url):
 
 
 def detect_kind(url, kind=""):
+    if kind == "hh" or "api.hh.ru" in url:
+        return "hh"
     if kind == "tg-канал" or "t.me/s/" in url:
         return "tg"
     if url.endswith(".xml") or "/rss" in url:
@@ -154,6 +157,8 @@ def _parse_by(kind, data, base, limit):
         return parse_rss(data, limit)
     if kind == "tg":
         return parse_tg_channel(data.decode("utf-8", "replace"), base, limit)
+    if kind == "hh":
+        return parse_hh(data, base, limit)
     return parse_tasks_html(data.decode("utf-8", "replace"), base, limit)
 
 
@@ -253,9 +258,48 @@ def hh_get(path, params=None):
     url = HH_API + "/" + path
     if params:
         url += "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers=UA)
+    req = urllib.request.Request(url, headers=dict(UA, **{"Accept": "application/json, text/html, */*"}))
     with urllib.request.urlopen(req, timeout=15) as r:
         return json.loads(r.read().decode("utf-8"))
+
+
+HH_VAC_LINK_RE = re.compile(r'<a[^>]+href="(https?://hh\.ru/vacancy/\d+[^"]*)"[^>]*>(.*?)</a>', re.S | re.I)
+HH_SALARY_RE = re.compile(r'data-qa="vacancy-serp__vacancy-compensation"[^>]*>(.*?)<', re.S | re.I)
+
+
+def parse_hh(data, base, limit=50):
+    try:
+        doc = json.loads(data.decode("utf-8", "replace"))
+        if isinstance(doc, dict) and isinstance(doc.get("items"), list):
+            return [hh_item_to_order(it) for it in doc["items"][:limit]]
+    except ValueError:
+        pass
+    html = data.decode("utf-8", "replace")
+    out = []
+    seen = set()
+    for m in HH_VAC_LINK_RE.finditer(html):
+        url, inner = m.group(1), m.group(2)
+        if url in seen:
+            continue
+        seen.add(url)
+        title = _strip_tags(inner)
+        if not title:
+            continue
+        ext = re.sub(r"\D", "", url)[-40:]
+        block = html[m.end():m.end() + 2000]
+        sm = HH_SALARY_RE.search(block)
+        budget = _strip_tags(sm.group(1)) if sm else ""
+        out.append({
+            "ext_id": ext,
+            "title": title[:300],
+            "url": url[:500],
+            "budget": budget[:120],
+            "descr": "",
+            "published": "",
+        })
+        if len(out) >= limit:
+            break
+    return out
 
 
 def _flatten_areas(nodes, depth=0, out=None):

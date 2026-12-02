@@ -16,7 +16,6 @@
     </form>
     <nav class="hactions">
       <a class="txt-btn" href="{{ url_for('orders_page') }}">Заказы</a>
-      <a class="txt-btn" href="{{ url_for('vacancies_page') }}">Вакансии</a>
       <div class="dd">
         <form method="post" action="{{ url_for('update_app') }}" class="upd-form" id="upd-form">
           <button type="submit" class="icon-btn upd" id="upd-btn" title="Обновление: нажмите, чтобы проверить и обновить сервер">
@@ -46,7 +45,7 @@
   <main class="container">
     {% block content %}{% endblock %}
   </main>
-  <footer class="footer">Локальная база знаний · SQLite (data/app.db) + файлы в uploads/ · версия <b>v{{ upd_local or "—" }}</b> · <a href="{{ url_for('orders_page') }}">Заказы</a> · <a href="{{ url_for('vacancies_page') }}">Вакансии</a> · <a href="{{ url_for('sources_page') }}">Источники</a> · <a href="{{ url_for('tags_page') }}">Теги</a> · <a href="{{ url_for('labels_page') }}">Метки</a> · обновление: кнопка ⟳ в шапке</footer>
+  <footer class="footer">Локальная база знаний · SQLite (data/app.db) + файлы в uploads/ · версия <b>v{{ upd_local or "—" }}</b> · <a href="{{ url_for('orders_page') }}">Заказы</a> · <a href="{{ url_for('sources_page') }}">Источники</a> · <a href="{{ url_for('tags_page') }}">Теги</a> · <a href="{{ url_for('labels_page') }}">Метки</a> · обновление: кнопка ⟳ в шапке</footer>
   <div id="toasts" data-behind="{{ 1 if upd_behind else 0 }}"></div>
   <script src="{{ url_for('static', filename='app.js', v=upd_local or '0') }}"></script>
 </body>
