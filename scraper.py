@@ -159,6 +159,8 @@ def _parse_by(kind, data, base, limit):
         return parse_tg_channel(data.decode("utf-8", "replace"), base, limit)
     if kind == "hh":
         return parse_hh(data, base, limit)
+    if kind == "any":
+        return parse_any_html(data.decode("utf-8", "replace"), base, limit)
     return parse_tasks_html(data.decode("utf-8", "replace"), base, limit)
 
 
@@ -167,6 +169,38 @@ def fetch_orders(limit=50):
     if results:
         return results[0]
     raise RuntimeError("все источники недоступны/пусты")
+
+
+LAST_ERRORS = []
+
+
+ANY_LINK_RE = re.compile(r'<a[^>]+href="(https?://[^"]+)"[^>]*>(.*?)</a>', re.S | re.I)
+SKIP_HINTS = ("mailto:", "#", "javascript:", "/login", "/signup", "/privacy", "/terms", "/about", "/help", "/support")
+
+
+def parse_any_html(html, base, limit=20):
+    out = []
+    seen = set()
+    for m in ANY_LINK_RE.finditer(html):
+        url, inner = m.group(1), m.group(2)
+        if url in seen or any(h in url.lower() for h in SKIP_HINTS):
+            continue
+        title = _strip_tags(inner)
+        if len(title) < 8:
+            continue
+        seen.add(url)
+        pm = PRICE_RE.search(title)
+        out.append({
+            "ext_id": re.sub(r"\D", "", url)[-40:] or url,
+            "title": title[:300],
+            "url": url[:500],
+            "budget": (pm.group(1).strip() if pm else "")[:120],
+            "descr": "",
+            "published": "",
+        })
+        if len(out) >= limit:
+            break
+    return out
 
 
 def fetch_all_orders(limit=50):
@@ -186,7 +220,7 @@ def fetch_all_orders(limit=50):
             errors.append("%s: %s" % (name, str(e)[:80]))
             continue
         got = []
-        for k in dict.fromkeys([kind, "hh", "rss", "tg", "tasks"]):
+        for k in dict.fromkeys([kind, "hh", "rss", "tg", "tasks", "any"]):
             try:
                 orders = _parse_by(k, data, base, limit)
                 if len(orders) > len(got):
@@ -197,6 +231,8 @@ def fetch_all_orders(limit=50):
             results.append((name, got))
         else:
             errors.append("%s: пусто" % name)
+    global LAST_ERRORS
+    LAST_ERRORS = errors
     if not results:
         raise RuntimeError("; ".join(errors[-6:]))
     return results

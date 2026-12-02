@@ -544,4 +544,22 @@ assert all(c == 1 for c in req_count.values()), "exactly one HTTP request per so
 tg = [o for n, oo in res if "Koteyka" in n for o in oo]
 assert tg and "50 000" in tg[0]["budget"], "tg order parsed with budget"
 
+# generic HTML fallback parser + per-source error visibility + scroll restore
+o = S.parse_any_html('<a href="https://example.com/order/42">Сделать лендинг за 30 000 руб</a><a href="/login">Войти</a><a href="https://example.com/x">коротко</a>', "https://example.com", 10)
+assert len(o) == 1 and o[0]["title"].startswith("Сделать лендинг") and "30 000" in o[0]["budget"], "parse_any_html fallback"
+h = c.get("/orders").get_data(as_text=True)
+assert "pg_scroll" in h and "onsubmit" in h, "scroll restore wired on /orders"
+h = c.get("/sources").get_data(as_text=True)
+assert "pg_scroll" in h, "scroll restore wired on /sources"
+S.LAST_ERRORS = ["src-x: 403", "src-y: пусто"]
+orig2 = S.fetch_all_orders
+S.fetch_all_orders = lambda limit=50: ([("src-ok", [{"ext_id": "z1", "title": "Z", "url": "https://z/1", "budget": "", "descr": "", "published": ""}])])
+try:
+    c.post("/orders/refresh")
+finally:
+    S.fetch_all_orders = orig2
+msg = q1("SELECT v FROM kv WHERE k = 'orders_last_msg'")
+assert "без данных" in msg and "src-x" in msg, "per-source errors visible in refresh msg: " + msg
+S.LAST_ERRORS = []
+
 print("smoke OK, total ideas:", TOTAL)

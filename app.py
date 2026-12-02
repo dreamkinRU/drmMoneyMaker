@@ -893,7 +893,7 @@ def test_source(src_id):
             data = r.read()
         best = []
         tried = []
-        for k in dict.fromkeys([scraper.detect_kind(s["url"], s["kind"]), "rss", "tg", "tasks"]):
+        for k in dict.fromkeys([scraper.detect_kind(s["url"], s["kind"]), "hh", "rss", "tg", "tasks", "any"]):
             try:
                 items = scraper._parse_by(k, data, base, 100)
                 tried.append("%s:%d" % (k, len(items)))
@@ -995,7 +995,10 @@ def _orders_loop():
             for source, orders in results:
                 total_got += len(orders)
                 new += scraper.save_orders(source, orders)
-            scraper.set_kv("orders_last_msg", "\u0430\u0432\u0442\u043e: \u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a\u043e\u0432 %d, \u043f\u043e\u043b\u0443\u0447\u0435\u043d\u043e %d, \u043d\u043e\u0432\u044b\u0445 %d" % (len(results), total_got, new))
+            msg = "\u0430\u0432\u0442\u043e: \u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a\u043e\u0432 %d, \u043f\u043e\u043b\u0443\u0447\u0435\u043d\u043e %d, \u043d\u043e\u0432\u044b\u0445 %d" % (len(results), total_got, new)
+            if scraper.LAST_ERRORS:
+                msg += " \u00b7 \u0431\u0435\u0437 \u0434\u0430\u043d\u043d\u044b\u0445: " + "; ".join(scraper.LAST_ERRORS[:4])[:180]
+            scraper.set_kv("orders_last_msg", msg)
             scraper.set_kv("orders_last_error", "")
         except Exception as e:
             scraper.set_kv("orders_last_error", str(e)[:300])
@@ -1293,6 +1296,8 @@ def orders_refresh():
             total_got += len(orders)
             new += scraper.save_orders(source, orders)
         msg = "OK: \u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a\u043e\u0432 %d, \u043f\u043e\u043b\u0443\u0447\u0435\u043d\u043e %d, \u043d\u043e\u0432\u044b\u0445 %d" % (len(results), total_got, new)
+        if scraper.LAST_ERRORS:
+            msg += " \u00b7 \u0431\u0435\u0437 \u0434\u0430\u043d\u043d\u044b\u0445: " + "; ".join(scraper.LAST_ERRORS[:4])[:180]
         scraper.set_kv("orders_last_msg", msg)
         scraper.set_kv("orders_last_error", "")
         if ajax:

@@ -35,7 +35,7 @@
     {% endfor %}
   </div>
 
-  <form class="inline-form src-filters" method="get" action="{{ url_for('sources_page') }}">
+  <form class="inline-form src-filters" method="get" action="{{ url_for('sources_page') }}" onsubmit="sessionStorage.setItem('pg_scroll', window.scrollY)">
     <input name="q" value="{{ q }}" placeholder="Поиск: имя / URL / заметка…" style="width:240px">
     <select name="kind">
       <option value="">все типы</option>
@@ -152,5 +152,11 @@ function resetSrcForm() {
   document.getElementById("src-submit").textContent = "+ Добавить";
   document.getElementById("src-cancel").style.display = "none";
 }
+</script>
+<script>
+window.addEventListener('load', function () {
+  var y = sessionStorage.getItem('pg_scroll');
+  if (y !== null) { window.scrollTo(0, +y); sessionStorage.removeItem('pg_scroll'); }
+});
 </script>
 {% endblock %}
