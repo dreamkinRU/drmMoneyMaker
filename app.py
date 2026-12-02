@@ -989,9 +989,13 @@ def _orders_loop():
                 limit = int(kv.get("orders_fetch_limit", "50") or "50")
             except ValueError:
                 limit = 50
-            source, orders = scraper.fetch_orders(limit=limit)
-            new = scraper.save_orders(source, orders)
-            scraper.set_kv("orders_last_msg", "авто: «%s», получено %d, новых %d" % (source, len(orders), new))
+            results = scraper.fetch_all_orders(limit=limit)
+            total_got = 0
+            new = 0
+            for source, orders in results:
+                total_got += len(orders)
+                new += scraper.save_orders(source, orders)
+            scraper.set_kv("orders_last_msg", "\u0430\u0432\u0442\u043e: \u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a\u043e\u0432 %d, \u043f\u043e\u043b\u0443\u0447\u0435\u043d\u043e %d, \u043d\u043e\u0432\u044b\u0445 %d" % (len(results), total_got, new))
             scraper.set_kv("orders_last_error", "")
         except Exception as e:
             scraper.set_kv("orders_last_error", str(e)[:300])
@@ -1282,9 +1286,13 @@ def order_meta(oid):
 def orders_refresh():
     ajax = request.headers.get("X-Requested-With") == "fetch"
     try:
-        source, orders = scraper.fetch_orders()
-        new = scraper.save_orders(source, orders)
-        msg = "OK: «%s», получено %d, новых %d" % (source, len(orders), new)
+        results = scraper.fetch_all_orders()
+        total_got = 0
+        new = 0
+        for source, orders in results:
+            total_got += len(orders)
+            new += scraper.save_orders(source, orders)
+        msg = "OK: \u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a\u043e\u0432 %d, \u043f\u043e\u043b\u0443\u0447\u0435\u043d\u043e %d, \u043d\u043e\u0432\u044b\u0445 %d" % (len(results), total_got, new)
         scraper.set_kv("orders_last_msg", msg)
         scraper.set_kv("orders_last_error", "")
         if ajax:

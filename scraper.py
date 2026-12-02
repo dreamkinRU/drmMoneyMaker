@@ -163,24 +163,39 @@ def _parse_by(kind, data, base, limit):
 
 
 def fetch_orders(limit=50):
+    results = fetch_all_orders(limit=limit)
+    if results:
+        return results[0]
+    raise RuntimeError("все источники недоступны/пусты")
+
+
+def fetch_all_orders(limit=50):
+    results = []
     errors = []
     candidates = db_sources() + [(n, u, k, b) for n, u, k, b in SOURCES]
+    seen_urls = set()
     for name, url, kind, base in candidates:
-        kinds = [kind] + [k for k in ("rss", "tg", "tasks") if k != kind][:1]
-        for k in kinds:
+        if url in seen_urls:
+            continue
+        seen_urls.add(url)
+        got = []
+        for k in dict.fromkeys([kind, "hh", "rss", "tg", "tasks"]):
             try:
                 req = urllib.request.Request(url, headers=UA)
                 with urllib.request.urlopen(req, timeout=12) as r:
                     data = r.read()
                 orders = _parse_by(k, data, base, limit)
-                if orders:
-                    return name, orders
+                if len(orders) > len(got):
+                    got = orders
             except Exception as e:
                 errors.append("%s: %s" % (name, str(e)[:80]))
-                break
+        if got:
+            results.append((name, got))
         else:
             errors.append("%s: пусто" % name)
-    raise RuntimeError("; ".join(errors[-6:]))
+    if not results:
+        raise RuntimeError("; ".join(errors[-6:]))
+    return results
 
 
 CAT_RULES = [

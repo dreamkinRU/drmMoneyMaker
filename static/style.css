@@ -481,3 +481,26 @@ button.check.on { background: var(--green); border-color: var(--green); color: #
 .cmp-table tr.cmp-changed td { background: rgba(240, 113, 120, 0.07); }
 .cmp-cell del { background: rgba(240, 113, 120, 0.25); color: var(--red); text-decoration: line-through; border-radius: 3px; padding: 0 2px; }
 .cmp-cell ins { background: rgba(123, 201, 143, 0.22); color: var(--green); text-decoration: none; border-radius: 3px; padding: 0 2px; }
+
+/* compact */
+.badge.kind-link { text-decoration: none; color: var(--muted); }
+.badge.kind-link:hover { color: var(--text); border-color: var(--accent); }
+.badge.kind-link.on { color: var(--accent); border-color: var(--accent); background: rgba(122, 162, 247, 0.12); }
+.panel { padding: 12px 14px; }
+.src-stats { gap: 6px; margin: 10px 0 2px; }
+.stat { padding: 4px 10px; min-width: 68px; border-radius: 8px; }
+.stat-n { font-size: 15px; }
+.stat-l { font-size: 10px; }
+.src-head { gap: 10px; }
+.src-filters { gap: 6px; margin-top: 8px; }
+.table td { padding: 5px 8px; }
+.table th { padding: 6px 8px; }
+.src-url { max-width: 260px; }
+.orders-layout { grid-template-columns: 240px 1fr; gap: 10px; }
+.oftree { padding: 10px; top: 64px; max-height: calc(100vh - 84px); }
+.ofeed .panel { padding: 10px 12px; margin-bottom: 8px; }
+.ocard-top { gap: 6px; }
+.ocard-title { margin: 4px 0 2px; font-size: 15px; }
+.ocard-descr { margin: 0 0 6px; }
+.ocard-actions { margin-top: 6px; }
+.orders-head { margin-bottom: 8px; }

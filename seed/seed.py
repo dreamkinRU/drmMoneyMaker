@@ -48,11 +48,9 @@ DEFAULT_SOURCES = [
     ('hh.ru API', 'https://github.com/hhru/api', 'публичная документация API вакансий', 'вакансии', 0),
     ('Superjob', 'https://www.superjob.ru', 'вакансии', 'вакансии', 0),
     ('Rabota.ru', 'https://www.rabota.ru', 'вакансии', 'вакансии', 0),
-    ('Job-MO', 'https://job-mo.ru', 'вакансии Москвы', 'вакансии', 0),
     ('Zarplata.ru', 'https://www.zarplata.ru', 'вакансии', 'вакансии', 0),
     ('Avito Работа', 'https://www.avito.ru/rabota', 'вакансии на доске объявлений', 'вакансии', 0),
     ('Habr Career', 'https://career.habr.com', 'IT-вакансии', 'вакансии', 0),
-    ('VC.ru — вакансии', 'https://vc.ru/job', 'IT-вакансии стартапов', 'вакансии', 0),
     ('Geekjob', 'https://geekjob.ru', 'IT-вакансии', 'вакансии', 0),
     ('Work.ua (UA)', 'https://www.work.ua', 'вакансии Украины', 'вакансии', 0),
     ('Rabota.ua (UA)', 'https://rabota.ua', 'вакансии Украины', 'вакансии', 0),
@@ -104,6 +102,7 @@ REMOVE_SOURCES_URLS = [
     "https://www.indiehackers.com", "https://www.producthunt.com",
     "https://github.com/topics/automation", "https://www.grants.gov", "https://pravo.gov.ru/",
     "https://www.cbr.ru/development/SXML/",
+    "https://job-mo.ru", "https://vc.ru/job",
 ]
 
 

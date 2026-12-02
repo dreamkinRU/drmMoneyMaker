@@ -98,7 +98,7 @@
     {% for s in sources %}
       <tr>
         <td><b>{{ s.name }}</b><div class="muted small">{{ s.created_at[:16] }}</div></td>
-        {% if 'kind' in cols %}<td>{% if s.kind %}<span class="badge">{{ s.kind }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>{% endif %}
+        {% if 'kind' in cols %}<td>{% if s.kind %}<a class="badge kind-link {% if kind == s.kind %}on{% endif %}" title="фильтр по типу (повторный клик — сброс)" href="{{ url_for('sources_page', q=q, kind=(s.kind if kind != s.kind else ''), checked=checked, active=active, sort=sort, dir=order) }}">{{ s.kind }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>{% endif %}
         {% if 'url' in cols %}<td class="src-url"><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.url }}</a></td>{% endif %}
         {% if 'note' in cols %}<td class="muted">{{ s.note }}</td>{% endif %}
         {% if 'checked' in cols %}<td>{% if s.last_checked %}<span class="badge ok">{{ s.last_checked[:16] }}</span>{% else %}<span class="badge warn">не проверен</span>{% endif %}</td>{% endif %}

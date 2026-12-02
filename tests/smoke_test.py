@@ -482,4 +482,35 @@ h = c.get("/orders").get_data(as_text=True)
 assert 'name="sort"' in h, "sort select in orders settings"
 c.post("/orders/settings", data={"per_page": "300", "sort": "new"})
 
+# kind badge = toggle filter link on /sources
+c.post("/sources/settings", data={"cols": ["kind", "url", "note", "checked", "test", "active", "actions"]})
+r = c.get("/sources")
+h = r.get_data(as_text=True)
+assert 'class="badge kind-link' in h, "kind badges are filter links"
+m = re.search(r'href="(/sources\?[^"]*kind=[^"]*)"', h)
+assert m and "kind=" in m.group(1), "kind link present"
+r = c.get("/sources?kind=" + urllib.parse.quote("tg-канал"))
+h = r.get_data(as_text=True)
+assert "tg-канал" in h and 'kind-link on' in h, "kind filter active state"
+assert "Kwork" not in h, "only tg-канал sources shown"
+r = c.get("/sources")
+assert "99designs" in r.get_data(as_text=True), "toggle off shows all (page 1)"
+# fetch_all_orders: aggregates from every source
+orig_fao = S.fetch_all_orders
+def fake_fao(limit=50):
+    return [("src-a", [{"ext_id": "x1", "title": "A1", "url": "https://a/1", "budget": "", "descr": "", "published": ""}]),
+            ("src-b", [{"ext_id": "y1", "title": "B1", "url": "https://b/1", "budget": "", "descr": "", "published": ""}])]
+S.fetch_all_orders = fake_fao
+try:
+    r = c.post("/orders/refresh")
+finally:
+    S.fetch_all_orders = orig_fao
+assert r.status_code == 302, "refresh with multi-source"
+assert q1("SELECT COUNT(*) FROM orders WHERE source='src-a' AND ext_id='x1'") == 1, "order from src-a saved"
+assert q1("SELECT COUNT(*) FROM orders WHERE source='src-b' AND ext_id='y1'") == 1, "order from src-b saved"
+msg = q1("SELECT v FROM kv WHERE k = 'orders_last_msg'")
+assert "источников 2" in msg, "aggregated multi-source message: " + msg
+# broken sources pruned
+assert q1("SELECT COUNT(*) FROM sources WHERE url IN ('https://job-mo.ru', 'https://vc.ru/job')") == 0, "broken URLs removed"
+
 print("smoke OK, total ideas:", TOTAL)
