@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Сравнение · {{ idea.title }}{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="src-head">
+    <div>
+      <h1 style="margin:0">⇄ Сравнение деталей <span class="muted small">· <a href="{{ url_for('idea', idea_id=idea.id) }}">{{ idea.title }}</a></span></h1>
+      <p class="muted small" style="margin:4px 0 0">
+        Изменённых полей: <b>{{ n_changed }}</b> из {{ rows|length }}. <span style="color:var(--red)">— удалено</span>, <span style="color:var(--green)">+ добавлено</span>
+      </p>
+    </div>
+    <form class="inline-form" method="get" action="{{ url_for('compare_versions', idea_id=idea.id) }}">
+      <select name="v1">
+        <option value="0" {% if v1 in ('', '0') %}selected{% endif %}>текущая версия</option>
+        {% for v in versions %}<option value="{{ v.id }}" {% if v1 == v.id|string %}selected{% endif %}>#{{ v.id }} · {{ v.created_at[:16] }}</option>{% endfor %}
+      </select>
+      <span class="muted">⇄</span>
+      <select name="v2">
+        <option value="0" {% if v2 in ('', '0') %}selected{% endif %}>текущая версия</option>
+        {% for v in versions %}<option value="{{ v.id }}" {% if v2 == v.id|string %}selected{% endif %}>#{{ v.id }} · {{ v.created_at[:16] }}</option>{% endfor %}
+      </select>
+      <button type="submit">Сравнить</button>
+    </form>
+  </div>
+
+  <table class="table cmp-table" style="margin-top:12px">
+    <thead><tr><th style="width:180px">Поле</th><th>{{ name_a }} ⇄ {{ name_b }}</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr class="{% if r.changed %}cmp-changed{% endif %}">
+        <td class="muted">{{ r.label }}</td>
+        <td class="cmp-cell">{{ r.html | safe }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if not n_changed %}<p class="muted" style="margin-top:8px">Версии идентичны по всем полям.</p>{% endif %}
+</section>
+{% endblock %}

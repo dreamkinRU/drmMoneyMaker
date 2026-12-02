@@ -123,6 +123,18 @@
     {% if versions %}
     <details class="panel">
       <summary class="edit-toggle">🕘 История изменений ({{ versions|length }})</summary>
+      <form class="inline-form" method="get" action="{{ url_for('compare_versions', idea_id=idea.id) }}" style="margin-top:8px">
+        <select name="v1">
+          <option value="0">текущая версия</option>
+          {% for v in versions %}<option value="{{ v.id }}">#{{ v.id }} · {{ v.created_at[:16] }}</option>{% endfor %}
+        </select>
+        <span class="muted">⇄</span>
+        <select name="v2">
+          <option value="0" selected>текущая версия</option>
+          {% for v in versions %}<option value="{{ v.id }}">#{{ v.id }} · {{ v.created_at[:16] }}</option>{% endfor %}
+        </select>
+        <button type="submit">⇄ Сравнить детали</button>
+      </form>
       <ul class="history" style="margin-top:10px">
         {% for v in versions %}
         <li>

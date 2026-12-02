@@ -1,3 +1,4 @@
+import difflib
 import json
 import math
 import mimetypes
@@ -11,6 +12,7 @@ import time
 import urllib.parse
 import urllib.request
 import uuid
+from html import escape
 
 from flask import (Flask, Response, abort, jsonify, redirect, render_template,
                    request, send_from_directory, url_for)
@@ -384,6 +386,81 @@ def edit_idea(idea_id):
     conn.commit()
     conn.close()
     return redirect(url_for("idea", idea_id=idea_id))
+
+
+COMPARE_FIELDS = [
+    ("title", "\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435"),
+    ("summary", "\u041a\u0440\u0430\u0442\u043a\u043e"),
+    ("type", "\u0422\u0438\u043f"),
+    ("category", "\u041a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u044f"),
+    ("investment", "\u0412\u043b\u043e\u0436\u0435\u043d\u0438\u044f"),
+    ("automation", "\u0410\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0437\u0430\u0446\u0438\u044f"),
+    ("investment_note", "\u0417\u0430\u043c\u0435\u0442\u043a\u0430 \u043e \u0432\u043b\u043e\u0436\u0435\u043d\u0438\u044f\u0445"),
+    ("income_forecast", "\u041f\u0440\u043e\u0433\u043d\u043e\u0437 \u0434\u043e\u0445\u043e\u0434\u0430"),
+    ("time_to_money", "\u0421\u0440\u043e\u043a \u0434\u043e \u0434\u0435\u043d\u0435\u0433"),
+    ("risks", "\u0420\u0438\u0441\u043a\u0438"),
+]
+
+
+def _inline_diff(a, b):
+    sm = difflib.SequenceMatcher(None, a, b)
+    out = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            out.append(escape(a[i1:i2]))
+        elif tag == "delete":
+            out.append("<del>%s</del>" % escape(a[i1:i2]))
+        elif tag == "insert":
+            out.append("<ins>%s</ins>" % escape(b[j1:j2]))
+        else:
+            out.append("<del>%s</del><ins>%s</ins>" % (escape(a[i1:i2]), escape(b[j1:j2])))
+    return "".join(out)
+
+
+def _field_text(data, key):
+    v = data.get(key)
+    s = "" if v is None else str(v)
+    if key == "risks":
+        try:
+            s = "\n".join(json.loads(s or "[]"))
+        except (ValueError, TypeError):
+            pass
+    return s
+
+
+@app.route("/idea/<int:idea_id>/compare")
+def compare_versions(idea_id):
+    conn = db.get_db()
+    row = idea_or_404(conn, idea_id)
+    current = dict(row)
+    versions = conn.execute(
+        "SELECT id, created_at FROM idea_versions WHERE idea_id = ? ORDER BY id DESC LIMIT 50",
+        (idea_id,)).fetchall()
+
+    def load(vid):
+        if vid in ("", "0", "current"):
+            return "\u0422\u0435\u043a\u0443\u0449\u0430\u044f \u0432\u0435\u0440\u0441\u0438\u044f", current
+        r = conn.execute("SELECT id, created_at, data FROM idea_versions WHERE id = ? AND idea_id = ?",
+                         (vid, idea_id)).fetchone()
+        if not r:
+            abort(404)
+        return "#%d \u00b7 %s" % (r["id"], r["created_at"]), json.loads(r["data"])
+    v1 = request.args.get("v1", "")
+    v2 = request.args.get("v2", "0")
+    name_a, data_a = load(v1)
+    name_b, data_b = load(v2)
+    conn.close()
+    rows = []
+    for key, label in COMPARE_FIELDS:
+        a_s = _field_text(data_a, key)
+        b_s = _field_text(data_b, key)
+        changed = a_s != b_s
+        rows.append({"label": label, "key": key, "changed": changed,
+                     "html": _inline_diff(a_s, b_s) if changed else escape(b_s)})
+    n_changed = sum(1 for r in rows if r["changed"])
+    return render_template("compare.html", idea=row, versions=versions,
+                           name_a=name_a, name_b=name_b, v1=v1, v2=v2,
+                           rows=rows, n_changed=n_changed)
 
 
 @app.route("/idea/<int:idea_id>/archive", methods=["POST"])

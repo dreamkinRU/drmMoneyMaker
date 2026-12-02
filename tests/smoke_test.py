@@ -440,4 +440,19 @@ conn.execute("DELETE FROM sources WHERE url = 'https://example.com/zs'")
 conn.commit()
 conn.close()
 
+# version compare: intuitive field-by-field diff
+vid = q1("SELECT id FROM idea_versions WHERE idea_id = 1 ORDER BY id DESC LIMIT 1")
+r = c.get("/idea/1")
+assert 'action="/idea/1/compare"' in r.get_data(as_text=True), "compare form on idea page"
+r = c.get(f"/idea/1/compare?v1={vid}&v2=0")
+h = r.get_data(as_text=True)
+assert r.status_code == 200 and "Сравнение деталей" in h, "compare page"
+assert "<del>" in h and "<ins>" in h, "inline diff markers rendered"
+assert "cmp-changed" in h, "changed rows highlighted"
+assert "Изменённых полей:" in h, "changed counter"
+r = c.get(f"/idea/1/compare?v1={vid}&v2={vid}")
+assert "Версии идентичны" in r.get_data(as_text=True), "identical versions message"
+r = c.get("/idea/1/compare?v1=999999")
+assert r.status_code == 404, "unknown version 404"
+
 print("smoke OK, total ideas:", TOTAL)
