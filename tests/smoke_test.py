@@ -455,4 +455,41 @@ assert "Версии идентичны" in r.get_data(as_text=True), "identical
 r = c.get("/idea/1/compare?v1=999999")
 assert r.status_code == 404, "unknown version 404"
 
+# sources: existence + validation + test-load; orders: dup check + sort setting
+r = c.post("/sources", data={"name": "dup-hh", "url": "https://hh.ru", "note": "", "kind": "вакансии", "active": "on"})
+assert r.status_code == 302 and "msg=" in r.headers.get("Location", ""), "duplicate source redirects with msg"
+h = c.get(r.headers["Location"]).get_data(as_text=True)
+assert "уже существует" in h, "duplicate URL message shown"
+r = c.post("/sources", data={"name": "bad-url", "url": "ftp://x", "note": "", "kind": "", "active": "on"})
+h = c.get(r.headers["Location"]).get_data(as_text=True)
+assert "Некорректный URL" in h, "invalid URL message shown"
+assert q1("SELECT COUNT(*) FROM sources WHERE url = 'ftp://x'") == 0, "invalid URL not saved"
+sid2 = q1("SELECT id FROM sources WHERE url = 'https://hh.ru'")
+r = c.post(f"/sources/{sid2}/test")
+assert r.status_code == 302, "test-load redirects"
+row = db.get_db().execute("SELECT last_test, last_test_n, last_test_err FROM sources WHERE id = ?", (sid2,)).fetchone()
+assert row["last_test"] is not None and (row["last_test_n"] or 0) >= 0 and row["last_test_err"] is not None, "test-load result stored"
+h = c.get("/sources").get_data(as_text=True)
+assert "Тест загрузки" in h and 'name="orders_fetch_limit"' in h and 'name="orders_auto"' in h, "sources settings extended"
+r = c.post("/sources/settings", data={"orders_fetch_limit": "100", "orders_auto": "1", "cols": ["url", "actions"]})
+assert q1("SELECT v FROM kv WHERE k = 'orders_fetch_limit'") == "100", "fetch limit saved"
+assert q1("SELECT v FROM kv WHERE k = 'orders_auto'") == "1", "auto-fetch saved"
+
+# orders: duplicates across sources
+S.save_orders("ci-dup-a", [{"ext_id": "d1", "title": "CI дубль-заказ", "url": "https://example.com/d1", "budget": "", "descr": "x", "published": ""}])
+S.save_orders("ci-dup-b", [{"ext_id": "d1", "title": "CI дубль-заказ", "url": "https://example.com/d2", "budget": "", "descr": "y", "published": ""}])
+h = c.get("/orders").get_data(as_text=True)
+assert "дубл" in h, "dup counter in orders header"
+assert 'name="dup"' in h, "dup filter checkbox"
+h = c.get("/orders?dup=1").get_data(as_text=True)
+assert h.count("CI дубль-заказ") >= 2, "dup filter shows both copies"
+h = c.get("/orders").get_data(as_text=True)
+assert "CI дубль-заказ" in h and h.count("CI дубль-заказ") >= 2, "dup orders visible by default"
+# sort setting
+r = c.post("/orders/settings", data={"per_page": "300", "sort": "old"})
+assert q1("SELECT v FROM kv WHERE k = 'ord_sort'") == "old", "ord_sort saved"
+h = c.get("/orders").get_data(as_text=True)
+assert 'name="sort"' in h, "sort select in orders settings"
+c.post("/orders/settings", data={"per_page": "300", "sort": "new"})
+
 print("smoke OK, total ideas:", TOTAL)

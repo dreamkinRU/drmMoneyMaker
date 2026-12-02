@@ -2,6 +2,7 @@
 {% block title %}Источники{% endblock %}
 {% block content %}
 <section class="panel">
+  {% if msg %}<p style="color:var(--accent);margin:0 0 10px"><b>{{ msg }}</b></p>{% endif %}
   <div class="src-head">
     <div>
       <h1 style="margin:0">Реестр источников <span class="muted small">({{ total }} по фильтру · {{ stats.total }} всего)</span></h1>
@@ -63,9 +64,15 @@
           {% for pp in [25, 50, 100, 500] %}<option value="{{ pp }}" {% if per_page == pp %}selected{% endif %}>{{ pp }}</option>{% endfor %}
         </select>
       </label>
+      <label class="muted">загрузка заказов, ст.:
+        <select name="orders_fetch_limit" onchange="this.form.submit()">
+          {% for pp in [20, 50, 100, 200] %}<option value="{{ pp }}" {% if meta.get('orders_fetch_limit', '50') == pp|string %}selected{% endif %}>{{ pp }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="muted"><input type="checkbox" name="orders_auto" value="1" {% if meta.get('orders_auto', '1') != '0' %}checked{% endif %} onchange="this.form.submit()"> авто-загрузка заказов (фон)</label>
       <span class="muted">Колонки:</span>
-      {% set cols = meta.get('src_cols', 'kind,url,note,checked,active,actions').split(',') %}
-      {% for c, label in [('kind', 'Тип'), ('url', 'URL'), ('note', 'Заметка'), ('checked', 'Проверен'), ('active', 'Активен'), ('actions', 'Действия')] %}
+      {% set cols = meta.get('src_cols', 'kind,url,note,checked,test,active,actions').split(',') %}
+      {% for c, label in [('kind', 'Тип'), ('url', 'URL'), ('note', 'Заметка'), ('checked', 'Проверен'), ('test', 'Тест загрузки'), ('active', 'Активен'), ('actions', 'Действия')] %}
         <label class="muted"><input type="checkbox" name="cols" value="{{ c }}" {% if c in cols %}checked{% endif %} onchange="this.form.submit()"> {{ label }}</label>
       {% endfor %}
     </form>
@@ -83,6 +90,7 @@
       {% if 'url' in cols %}<th>URL</th>{% endif %}
       {% if 'note' in cols %}<th>Заметка</th>{% endif %}
       {% if 'checked' in cols %}{{ th('checked', 'Проверен') }}{% endif %}
+      {% if 'test' in cols %}<th>Тест загрузки</th>{% endif %}
       {% if 'active' in cols %}{{ th('active', 'Активен') }}{% endif %}
       {% if 'actions' in cols %}<th></th>{% endif %}
     </tr></thead>
@@ -94,12 +102,14 @@
         {% if 'url' in cols %}<td class="src-url"><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.url }}</a></td>{% endif %}
         {% if 'note' in cols %}<td class="muted">{{ s.note }}</td>{% endif %}
         {% if 'checked' in cols %}<td>{% if s.last_checked %}<span class="badge ok">{{ s.last_checked[:16] }}</span>{% else %}<span class="badge warn">не проверен</span>{% endif %}</td>{% endif %}
+        {% if 'test' in cols %}<td>{% if s.last_test %}{% if s.last_test_err %}<span class="badge warn" title="{{ s.last_test_err }}">ошибка</span>{% else %}<span class="badge ok">{{ s.last_test_n }} эл.</span>{% endif %}<div class="muted small">{{ s.last_test[:16] }}</div>{% else %}<span class="muted">—</span>{% endif %}</td>{% endif %}
         {% if 'active' in cols %}<td>
           <form method="post" action="{{ url_for('toggle_source', src_id=s.id) }}" class="inline-form" style="margin:0">
             <button type="submit" class="badge toggle {% if s.active %}on{% endif %}">{{ "АКТИВЕН" if s.active else "выкл" }}</button>
           </form>
         </td>{% endif %}
         {% if 'actions' in cols %}<td class="src-actions">
+          <form class="inline-form" method="post" action="{{ url_for('test_source', src_id=s.id) }}" style="margin:0"><button type="submit" class="btn ghost" title="Проверить загрузку данных (скачивает и считает)">⧅</button></form>
           <form class="inline-form" method="post" action="{{ url_for('check_source', src_id=s.id) }}" style="margin:0"><button type="submit" class="btn ghost" title="Отметить проверенным">✓</button></form>
           <button type="button" class="btn ghost" title="Редактировать"
                   onclick="editSrc({{ s.id }}, {{ s.name|tojson }}, {{ s.url|tojson }}, {{ s.note|tojson }}, {{ s.kind|tojson }}, {{ 1 if s.active else 0 }})">✎</button>

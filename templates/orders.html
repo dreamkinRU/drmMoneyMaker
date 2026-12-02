@@ -4,7 +4,7 @@
 <div id="orders-meta" data-err="{{ meta.get('orders_last_error', '') }}" data-msg="{{ meta.get('orders_last_msg', '') }}" data-act="{{ act }}" style="display:none"></div>
 <div class="orders-head">
   <div>
-    <h1 style="margin:0">Заказы <span class="muted small">({{ n_all }} активных · {{ n_new }} новых{% if n_rej %} · {{ n_rej }} отклонено{% endif %})</span></h1>
+    <h1 style="margin:0">Заказы <span class="muted small">({{ n_all }} активных · {{ n_new }} новых{% if n_rej %} · {{ n_rej }} отклонено{% endif %}{% if n_dup %} · <span style="color:var(--accent)">{{ n_dup }} возм. дублей</span>{% endif %})</span></h1>
     <p class="muted small" style="margin:4px 0 0">
       Источник: <b>{{ meta.get('orders_source', 'ещё не загружалось') }}</b> · загрузка: <b>{{ meta.get('orders_last_fetch', '—') }}</b>
       · активные источники настраиваются на странице <a href="{{ url_for('sources_page') }}">Источники</a>
@@ -13,6 +13,13 @@
   </div>
   <div style="display:flex;gap:8px;align-items:center">
   <form method="post" action="{{ url_for('orders_settings') }}" class="inline-form" style="margin:0">
+    <label class="muted small">сорт.:
+      <select name="sort" onchange="this.form.submit()">
+        {% for sk, sl in [('new', 'сначала новые'), ('old', 'сначала старые'), ('title', 'по названию')] %}
+        <option value="{{ sk }}" {% if ord_sort == sk %}selected{% endif %}>{{ sl }}</option>
+        {% endfor %}
+      </select>
+    </label>
     <label class="muted small">на стр.:
       <select name="per_page" onchange="this.form.submit()">
         {% for pp, pl in [(50, '50'), (100, '100'), (300, '300'), (1000, '1000'), (0, 'все')] %}
@@ -33,6 +40,7 @@
     <input name="q" value="{{ q }}" placeholder="Поиск по тексту…" style="width:100%" onchange="this.form.submit()">
     <label class="muted small" style="display:block;margin:8px 0 2px"><input type="checkbox" name="budget" value="1" {% if budget_only %}checked{% endif %} onchange="this.form.submit()"> только с бюджетом</label>
     <label class="muted small" style="display:block;margin:2px 0"><input type="checkbox" name="rej" value="1" {% if show_rej %}checked{% endif %} onchange="this.form.submit()"> показать отклонённые ({{ n_rej }})</label>
+    <label class="muted small" style="display:block;margin:2px 0"><input type="checkbox" name="dup" value="1" {% if dup_only %}checked{% endif %} onchange="this.form.submit()"> только дубли по названию ({{ n_dup }})</label>
 
     <details open><summary>Статус ({{ status_counts.get('new', 0) + status_counts.get('viewed', 0) }})</summary>
       {% for v in ['new', 'viewed'] %}
@@ -69,7 +77,7 @@
       {% endfor %}
     </details>
 
-    {% if q or srcs_f or cats_f or invest_f or auto_f or status_f or budget_only or show_rej %}
+    {% if q or srcs_f or cats_f or invest_f or auto_f or status_f or budget_only or show_rej or dup_only %}
       <a class="txt-btn" href="{{ url_for('orders_page') }}" style="display:block;margin-top:10px">Сбросить все фильтры ✕</a>
     {% endif %}
   </aside>

@@ -744,12 +744,20 @@ def sources_page():
         note = request.form.get("note", "").strip()
         kind = request.form.get("kind", "").strip()
         active = 1 if request.form.get("active") else 0
-        if name and url:
+        msg = ""
+        if not name or not url:
+            msg = "\u041d\u0443\u0436\u043d\u043e \u0437\u0430\u043f\u043e\u043b\u043d\u0438\u0442\u044c \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435 \u0438 URL"
+        elif not re.match(r"^https?://[^\s]+$", url):
+            msg = "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0439 URL \u2014 \u043d\u0443\u0436\u0435\u043d http(s)://"
+        elif conn.execute("SELECT 1 FROM sources WHERE url = ?", (url,)).fetchone():
+            msg = "\u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a \u0441 \u0442\u0430\u043a\u0438\u043c URL \u0443\u0436\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442"
+        else:
             conn.execute("INSERT OR IGNORE INTO sources(name, url, note, kind, active) VALUES(?, ?, ?, ?, ?)",
                          (name, url, note, kind, active))
             conn.commit()
+            msg = "\u0414\u043e\u0431\u0430\u0432\u043b\u0435\u043d: " + name
         conn.close()
-        return redirect(url_for("sources_page"))
+        return redirect(url_for("sources_page", msg=msg))
     q = request.args.get("q", "").strip()
     kind = request.args.get("kind", "").strip()
     checked = request.args.get("checked", "")
@@ -807,19 +815,28 @@ def sources_page():
     return render_template("sources.html", sources=rows, kinds=kinds, src_kinds=SRC_KINDS,
                            q=q, kind=kind, checked=checked, active=active, meta=meta,
                            total=total, stats=stats, kind_stats=kind_stats,
-                           sort=sort, order=order, page=page, pages=pages, per_page=per_page)
+                           sort=sort, order=order, page=page, pages=pages, per_page=per_page,
+                           msg=request.args.get("msg", ""))
 
 
 @app.route("/sources/<int:src_id>/edit", methods=["POST"])
 def edit_source(src_id):
     conn = db.get_db()
-    conn.execute("UPDATE sources SET name=?, url=?, note=?, kind=?, active=? WHERE id=?",
-                 (request.form.get("name", "").strip(), request.form.get("url", "").strip(),
-                  request.form.get("note", "").strip(), request.form.get("kind", "").strip(),
-                  1 if request.form.get("active") else 0, src_id))
-    conn.commit()
+    url = request.form.get("url", "").strip()
+    msg = ""
+    if not re.match(r"^https?://[^\s]+$", url):
+        msg = "\u041d\u0435\u043a\u043e\u0440\u0440\u0435\u043a\u0442\u043d\u044b\u0439 URL \u2014 \u043d\u0443\u0436\u0435\u043d http(s)://"
+    elif conn.execute("SELECT 1 FROM sources WHERE url = ? AND id != ?", (url, src_id)).fetchone():
+        msg = "\u0418\u0441\u0442\u043e\u0447\u043d\u0438\u043a \u0441 \u0442\u0430\u043a\u0438\u043c URL \u0443\u0436\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442"
+    else:
+        conn.execute("UPDATE sources SET name=?, url=?, note=?, kind=?, active=? WHERE id=?",
+                     (request.form.get("name", "").strip(), url,
+                      request.form.get("note", "").strip(), request.form.get("kind", "").strip(),
+                      1 if request.form.get("active") else 0, src_id))
+        conn.commit()
+        msg = "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e"
     conn.close()
-    return redirect(url_for("sources_page"))
+    return redirect(url_for("sources_page", msg=msg))
 
 
 @app.route("/sources/<int:src_id>/toggle", methods=["POST"])
@@ -838,10 +855,16 @@ def sources_settings():
     per_page = request.form.get("per_page", "25")
     if per_page not in ("25", "50", "100", "500"):
         per_page = "25"
+    fetch_limit = request.form.get("orders_fetch_limit", "50")
+    if fetch_limit not in ("20", "50", "100", "200"):
+        fetch_limit = "50"
+    auto = "0" if request.form.get("orders_auto") in (None, "", "0", "off") else "1"
     conn = db.get_db()
     conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('src_compact', ?)", (str(compact),))
     conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('src_cols', ?)", (",".join(cols),))
     conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('src_per_page', ?)", (per_page,))
+    conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('orders_fetch_limit', ?)", (fetch_limit,))
+    conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('orders_auto', ?)", (auto,))
     conn.commit()
     conn.close()
     return redirect(url_for("sources_page"))
@@ -854,6 +877,33 @@ def check_source(src_id):
     conn.commit()
     conn.close()
     return redirect(url_for("sources_page"))
+
+
+@app.route("/sources/<int:src_id>/test", methods=["POST"])
+def test_source(src_id):
+    conn = db.get_db()
+    s = conn.execute("SELECT * FROM sources WHERE id = ?", (src_id,)).fetchone()
+    if not s:
+        conn.close()
+        abort(404)
+    kind = scraper.detect_kind(s["url"], s["kind"])
+    base = scraper._base_of(s["url"])
+    try:
+        req = urllib.request.Request(s["url"], headers=scraper.UA)
+        with urllib.request.urlopen(req, timeout=12) as r:
+            data = r.read()
+        items = scraper._parse_by(kind, data, base, 100)
+        conn.execute("UPDATE sources SET last_checked = datetime('now'), last_test = datetime('now'), "
+                     "last_test_n = ?, last_test_err = '' WHERE id = ?", (len(items), src_id))
+        msg = "\u0422\u0435\u0441\u0442 «%s»: \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043d\u043e \u0438\u0442\u0435\u043c\u043e\u0432: %d" % (s["name"], len(items))
+    except Exception as e:
+        err = str(e)[:200]
+        conn.execute("UPDATE sources SET last_test = datetime('now'), last_test_n = 0, "
+                     "last_test_err = ? WHERE id = ?", (err, src_id))
+        msg = "\u0422\u0435\u0441\u0442 «%s»: \u043e\u0448\u0438\u0431\u043a\u0430 \u2014 %s" % (s["name"], err)
+    conn.commit()
+    conn.close()
+    return redirect(url_for("sources_page", msg=msg))
 
 
 @app.route("/sources/<int:src_id>/delete", methods=["POST"])
@@ -914,7 +964,17 @@ _orders_started = False
 def _orders_loop():
     while True:
         try:
-            source, orders = scraper.fetch_orders()
+            conn = db.get_db()
+            kv = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
+            conn.close()
+            if kv.get("orders_auto", "1") != "1":
+                time.sleep(1800)
+                continue
+            try:
+                limit = int(kv.get("orders_fetch_limit", "50") or "50")
+            except ValueError:
+                limit = 50
+            source, orders = scraper.fetch_orders(limit=limit)
             new = scraper.save_orders(source, orders)
             scraper.set_kv("orders_last_msg", "авто: «%s», получено %d, новых %d" % (source, len(orders), new))
             scraper.set_kv("orders_last_error", "")
@@ -1052,6 +1112,7 @@ def orders_page():
     status_f = request.args.getlist("status")
     budget_only = request.args.get("budget") == "1"
     show_rej = request.args.get("rej") == "1"
+    dup_only = request.args.get("dup") == "1"
     page = max(1, int(request.args.get("page", 1)))
     conn = db.get_db()
     meta = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
@@ -1061,10 +1122,15 @@ def orders_page():
         per_page = 300
     if per_page not in (1, 10, 50, 100, 300, 1000, 0):
         per_page = 300
+    ord_sort = meta.get("ord_sort", "new")
+    if ord_sort not in ("new", "old", "title"):
+        ord_sort = "new"
     sql = "SELECT * FROM orders WHERE 1=1"
     params = []
     if not show_rej:
         sql += " AND rejected = 0"
+    if dup_only:
+        sql += " AND ulower(title) IN (SELECT ulower(title) FROM orders WHERE rejected = 0 GROUP BY ulower(title) HAVING COUNT(*) > 1)"
     if q:
         sql += " AND (ulower(title) LIKE ? OR ulower(descr) LIKE ?)"
         like = "%" + q.lower() + "%"
@@ -1080,7 +1146,12 @@ def orders_page():
     total = conn.execute("SELECT COUNT(*) FROM (" + sql + ")", params).fetchone()[0]
     pages = max(1, math.ceil(total / per_page)) if per_page > 0 else 1
     page = min(page, pages)
-    sql += " ORDER BY CASE WHEN rejected = 0 AND status = 'new' THEN 0 ELSE 1 END, fetched_at DESC, id DESC"
+    if ord_sort == "old":
+        sql += " ORDER BY fetched_at ASC, id ASC"
+    elif ord_sort == "title":
+        sql += " ORDER BY title COLLATE NOCASE ASC, id DESC"
+    else:
+        sql += " ORDER BY CASE WHEN rejected = 0 AND status = 'new' THEN 0 ELSE 1 END, fetched_at DESC, id DESC"
     if per_page > 0:
         sql += " LIMIT ? OFFSET ?"
         rows = conn.execute(sql, params + [per_page, (page - 1) * per_page]).fetchall()
@@ -1120,6 +1191,7 @@ def orders_page():
     n_rej = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 1").fetchone()[0]
     n_new = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 0 AND status = 'new'").fetchone()[0]
     n_all = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 0").fetchone()[0]
+    n_dup = conn.execute("SELECT COALESCE(SUM(c), 0) FROM (SELECT COUNT(*) c FROM orders WHERE rejected = 0 GROUP BY ulower(title) HAVING COUNT(*) > 1)").fetchone()[0]
     conn.close()
     return render_template("orders.html", orders=rows, meta=meta, q=q,
                            srcs_f=srcs_f, cats_f=cats_f, invest_f=invest_f, auto_f=auto_f,
@@ -1127,7 +1199,8 @@ def orders_page():
                            src_counts=src_counts, src_tree=src_tree, cat_counts=cat_counts,
                            invest_counts=invest_counts, auto_counts=auto_counts,
                            status_counts=status_counts,
-                           n_rej=n_rej, n_new=n_new, n_all=n_all, total=total,
+                           n_rej=n_rej, n_new=n_new, n_all=n_all, n_dup=n_dup, total=total,
+                           dup_only=dup_only, ord_sort=ord_sort,
                            page=page, pages=pages, per_page=per_page,
                            prev_url=page_url(page - 1) if page > 1 else "",
                            next_url=page_url(page + 1) if page < pages else "",
@@ -1140,8 +1213,12 @@ def orders_settings():
     per_page = request.form.get("per_page", "300")
     if per_page not in ("1", "10", "50", "100", "300", "1000", "0"):
         per_page = "300"
+    ord_sort = request.form.get("sort", "new")
+    if ord_sort not in ("new", "old", "title"):
+        ord_sort = "new"
     conn = db.get_db()
     conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('ord_per_page', ?)", (per_page,))
+    conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('ord_sort', ?)", (ord_sort,))
     conn.commit()
     conn.close()
     return redirect(url_for("orders_page"))

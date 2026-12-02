@@ -34,6 +34,9 @@ def init_db():
         conn.execute("ALTER TABLE sources ADD COLUMN kind TEXT DEFAULT ''")
     if "active" not in src_cols:
         conn.execute("ALTER TABLE sources ADD COLUMN active INTEGER DEFAULT 0")
+    for col, dflt in [("last_test", "NULL"), ("last_test_n", "NULL"), ("last_test_err", "''")]:
+        if col not in src_cols:
+            conn.execute("ALTER TABLE sources ADD COLUMN %s %s" % (col, dflt))
     ocols = [r["name"] for r in conn.execute("PRAGMA table_info(orders)")]
     if "rejected" not in ocols:
         conn.execute("ALTER TABLE orders ADD COLUMN rejected INTEGER DEFAULT 0")
