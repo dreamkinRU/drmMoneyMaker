@@ -48,5 +48,22 @@
   <footer class="footer">Локальная база знаний · SQLite (data/app.db) + файлы в uploads/ · версия <b>v{{ upd_local or "—" }}</b> · <a href="{{ url_for('orders_page') }}">Заказы</a> · <a href="{{ url_for('sources_page') }}">Источники</a> · <a href="{{ url_for('tags_page') }}">Теги</a> · <a href="{{ url_for('labels_page') }}">Метки</a> · обновление: кнопка ⟳ в шапке</footer>
   <div id="toasts" data-behind="{{ 1 if upd_behind else 0 }}"></div>
   <script src="{{ url_for('static', filename='app.js', v=upd_local or '0') }}"></script>
+  <script>
+  (function () {
+    function saveScroll() { try { sessionStorage.setItem('pg_scroll', String(window.scrollY)); } catch (e) {} }
+    document.addEventListener('change', function (e) {
+      if (e.target && e.target.closest && e.target.closest('.oftree, .src-filters, #orders-filter-form, .src-settings')) saveScroll();
+    }, true);
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('.kind-link, .pagination a')) saveScroll();
+    }, true);
+    window.addEventListener('load', function () {
+      try {
+        var y = sessionStorage.getItem('pg_scroll');
+        if (y !== null) { window.scrollTo(0, +y); sessionStorage.removeItem('pg_scroll'); }
+      } catch (e) {}
+    });
+  })();
+  </script>
 </body>
 </html>

@@ -153,10 +153,4 @@ function resetSrcForm() {
   document.getElementById("src-cancel").style.display = "none";
 }
 </script>
-<script>
-window.addEventListener('load', function () {
-  var y = sessionStorage.getItem('pg_scroll');
-  if (y !== null) { window.scrollTo(0, +y); sessionStorage.removeItem('pg_scroll'); }
-});
-</script>
 {% endblock %}

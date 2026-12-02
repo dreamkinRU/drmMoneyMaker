@@ -150,10 +150,4 @@
 {% elif total %}
 <div class="pagination" style="margin-top:10px"><span class="muted small">показано {{ orders|length }} из {{ total }}</span></div>
 {% endif %}
-<script>
-window.addEventListener('load', function () {
-  var y = sessionStorage.getItem('pg_scroll');
-  if (y !== null) { window.scrollTo(0, +y); sessionStorage.removeItem('pg_scroll'); }
-});
-</script>
 {% endblock %}
