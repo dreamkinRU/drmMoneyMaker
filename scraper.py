@@ -178,17 +178,21 @@ def fetch_all_orders(limit=50):
         if url in seen_urls:
             continue
         seen_urls.add(url)
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=12) as r:
+                data = r.read()
+        except Exception as e:
+            errors.append("%s: %s" % (name, str(e)[:80]))
+            continue
         got = []
         for k in dict.fromkeys([kind, "hh", "rss", "tg", "tasks"]):
             try:
-                req = urllib.request.Request(url, headers=UA)
-                with urllib.request.urlopen(req, timeout=12) as r:
-                    data = r.read()
                 orders = _parse_by(k, data, base, limit)
                 if len(orders) > len(got):
                     got = orders
-            except Exception as e:
-                errors.append("%s: %s" % (name, str(e)[:80]))
+            except Exception:
+                pass
         if got:
             results.append((name, got))
         else:

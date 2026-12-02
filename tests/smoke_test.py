@@ -513,4 +513,35 @@ assert "источников 2" in msg, "aggregated multi-source message: " + ms
 # broken sources pruned
 assert q1("SELECT COUNT(*) FROM sources WHERE url IN ('https://job-mo.ru', 'https://vc.ru/job')") == 0, "broken URLs removed"
 
+# fetch_all_orders: one HTTP request per source, all parsers on same data
+req_count = {}
+class FakeResp:
+    def __init__(self, data): self._d = data
+    def read(self): return self._d
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+def fake_urlopen(req, timeout=0):
+    url = req.full_url if hasattr(req, "full_url") else req
+    req_count[url] = req_count.get(url, 0) + 1
+    if "t.me/s/" in url:
+        return FakeResp(('<div class="tgme_widget_message_wrap"><div class="tgme_widget_message" data-post="ch/1">'
+                         '<div class="tgme_widget_message_text">Нужен сайт, бюджет 50 000 руб</div>'
+                         '<time datetime="2026-12-01T10:00:00+03:00"></time></div></div>').encode())
+    if "/rss" in url:
+        return FakeResp(('<?xml version="1.0"?><rss><channel><item><title>RSS заказ</title>'
+                         '<link>https://x/1</link><description>бюджет 1000 руб</description></item></channel></rss>').encode())
+    raise OSError("blocked")
+orig_urlopen = urllib.request.urlopen
+urllib.request.urlopen = fake_urlopen
+try:
+    res = S.fetch_all_orders(limit=50)
+finally:
+    urllib.request.urlopen = orig_urlopen
+names = [n for n, _ in res]
+assert any("Koteyka" in n for n in names), "tg source parsed"
+assert any("Habr" in n or "Freelansim" in n for n in names), "rss source parsed"
+assert all(c == 1 for c in req_count.values()), "exactly one HTTP request per source URL: %s" % req_count
+tg = [o for n, oo in res if "Koteyka" in n for o in oo]
+assert tg and "50 000" in tg[0]["budget"], "tg order parsed with budget"
+
 print("smoke OK, total ideas:", TOTAL)
