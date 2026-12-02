@@ -975,7 +975,15 @@ def orders_page():
     status_f = request.args.getlist("status")
     budget_only = request.args.get("budget") == "1"
     show_rej = request.args.get("rej") == "1"
+    page = max(1, int(request.args.get("page", 1)))
     conn = db.get_db()
+    meta = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
+    try:
+        per_page = int(meta.get("ord_per_page", "300"))
+    except ValueError:
+        per_page = 300
+    if per_page not in (1, 10, 50, 100, 300, 1000, 0):
+        per_page = 300
     sql = "SELECT * FROM orders WHERE 1=1"
     params = []
     if not show_rej:
@@ -992,8 +1000,23 @@ def orders_page():
         if vals:
             sql += " AND %s IN (%s)" % (col, ",".join("?" * len(vals)))
             params += vals
-    sql += " ORDER BY CASE WHEN rejected = 0 AND status = 'new' THEN 0 ELSE 1 END, fetched_at DESC, id DESC LIMIT 300"
-    rows = conn.execute(sql, params).fetchall()
+    total = conn.execute("SELECT COUNT(*) FROM (" + sql + ")", params).fetchone()[0]
+    pages = max(1, math.ceil(total / per_page)) if per_page > 0 else 1
+    page = min(page, pages)
+    sql += " ORDER BY CASE WHEN rejected = 0 AND status = 'new' THEN 0 ELSE 1 END, fetched_at DESC, id DESC"
+    if per_page > 0:
+        sql += " LIMIT ? OFFSET ?"
+        rows = conn.execute(sql, params + [per_page, (page - 1) * per_page]).fetchall()
+    else:
+        rows = conn.execute(sql, params).fetchall()
+
+    def page_url(n):
+        d = {}
+        for k, vals in request.args.lists():
+            if k == "page":
+                continue
+            d[k] = vals if len(vals) > 1 else vals[0]
+        return url_for("orders_page", page=n, **d)
 
     def counts(col):
         base = "SELECT %s, COUNT(*) c FROM orders WHERE rejected = 0" % col
@@ -1009,6 +1032,10 @@ def orders_page():
         return {r[col]: r["c"] for r in conn.execute(base).fetchall()}
 
     src_counts = counts("source")
+    src_tree = sorted(src_counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+    for r in conn.execute("SELECT name FROM sources ORDER BY name COLLATE NOCASE").fetchall():
+        if r["name"] not in src_counts:
+            src_tree.append((r["name"], 0))
     cat_counts = counts("cat")
     invest_counts = counts("invest")
     auto_counts = counts("auto")
@@ -1016,17 +1043,31 @@ def orders_page():
     n_rej = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 1").fetchone()[0]
     n_new = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 0 AND status = 'new'").fetchone()[0]
     n_all = conn.execute("SELECT COUNT(*) FROM orders WHERE rejected = 0").fetchone()[0]
-    meta = {r["k"]: r["v"] for r in conn.execute("SELECT k, v FROM kv").fetchall()}
     conn.close()
     return render_template("orders.html", orders=rows, meta=meta, q=q,
                            srcs_f=srcs_f, cats_f=cats_f, invest_f=invest_f, auto_f=auto_f,
                            status_f=status_f, budget_only=budget_only, show_rej=show_rej,
-                           src_counts=src_counts, cat_counts=cat_counts,
+                           src_counts=src_counts, src_tree=src_tree, cat_counts=cat_counts,
                            invest_counts=invest_counts, auto_counts=auto_counts,
                            status_counts=status_counts,
-                           n_rej=n_rej, n_new=n_new, n_all=n_all,
+                           n_rej=n_rej, n_new=n_new, n_all=n_all, total=total,
+                           page=page, pages=pages, per_page=per_page,
+                           prev_url=page_url(page - 1) if page > 1 else "",
+                           next_url=page_url(page + 1) if page < pages else "",
                            act=request.args.get("act", ""),
                            invest_opts=INVEST, auto_opts=AUTOMATION)
+
+
+@app.route("/orders/settings", methods=["POST"])
+def orders_settings():
+    per_page = request.form.get("per_page", "300")
+    if per_page not in ("1", "10", "50", "100", "300", "1000", "0"):
+        per_page = "300"
+    conn = db.get_db()
+    conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES('ord_per_page', ?)", (per_page,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for("orders_page"))
 
 
 @app.route("/orders/<int:oid>/reject", methods=["POST"])

@@ -11,9 +11,20 @@
     </p>
     {% if meta.get('orders_last_error') %}<p style="color:var(--red);margin:4px 0 0">Ошибка загрузки: {{ meta.get('orders_last_error') }}</p>{% endif %}
   </div>
+  <div style="display:flex;gap:8px;align-items:center">
+  <form method="post" action="{{ url_for('orders_settings') }}" class="inline-form" style="margin:0">
+    <label class="muted small">на стр.:
+      <select name="per_page" onchange="this.form.submit()">
+        {% for pp, pl in [(50, '50'), (100, '100'), (300, '300'), (1000, '1000'), (0, 'все')] %}
+        <option value="{{ pp }}" {% if per_page == pp %}selected{% endif %}>{{ pl }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
   <form method="post" action="{{ url_for('orders_refresh') }}" id="orders-refresh-form">
     <button type="submit">⟳ Обновить заказы</button>
   </form>
+  </div>
 </div>
 
 <form method="get" action="{{ url_for('orders_page') }}" id="orders-filter-form">
@@ -51,8 +62,8 @@
       {% endfor %}
     </details>
 
-    <details open><summary>Источник</summary>
-      {% for v, c in src_counts.items() %}
+    <details open><summary>Источники ({{ src_tree|length }})</summary>
+      {% for v, c in src_tree %}
       <label class="ftree-item"><input type="checkbox" name="src" value="{{ v }}" {% if v in srcs_f %}checked{% endif %} onchange="this.form.submit()">
         <span>{{ v }}</span><span class="muted small">{{ c }}</span></label>
       {% endfor %}
@@ -121,4 +132,14 @@
   </div>
 </div>
 </form>
+
+{% if pages > 1 %}
+<div class="pagination" style="margin-top:10px">
+  {% if prev_url %}<a class="txt-btn" href="{{ prev_url }}">← назад</a>{% endif %}
+  <span class="muted small">стр. {{ page }} из {{ pages }} · всего {{ total }}</span>
+  {% if next_url %}<a class="txt-btn" href="{{ next_url }}">вперёд →</a>{% endif %}
+</div>
+{% elif total %}
+<div class="pagination" style="margin-top:10px"><span class="muted small">показано {{ orders|length }} из {{ total }}</span></div>
+{% endif %}
 {% endblock %}

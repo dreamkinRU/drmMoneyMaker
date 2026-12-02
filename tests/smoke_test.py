@@ -405,4 +405,39 @@ assert r.status_code == 200 and "hh.ru: \u043d\u0430\u0439\u0434\u0435\u043d\u04
 r = c.get("/orders?src=hh.ru")
 assert "\u0412\u0430\u043a\u0430\u043d\u0441\u0438\u044f 0" in r.get_data(as_text=True), "hh vacancies visible in orders feed"
 
+# orders nav: full source tree (incl. zero-count) + per_page/pagination
+conn = db.get_db()
+conn.execute("INSERT OR IGNORE INTO sources(name, url, note, kind, active) VALUES('ci-zero-src', 'https://example.com/zs', '', 'биржа', 1)")
+conn.commit()
+conn.close()
+r = c.get("/orders")
+h = r.get_data(as_text=True)
+assert "ci-zero-src" in h, "zero-count source listed in orders tree"
+assert "hh.ru" in h, "source with orders listed in tree"
+n_ord = q1("SELECT COUNT(*) FROM orders WHERE rejected = 0")
+r = c.post("/orders/settings", data={"per_page": "1"})
+assert r.status_code == 302 and q1("SELECT v FROM kv WHERE k = 'ord_per_page'") == "1", "ord_per_page=1 saved"
+r = c.get("/orders")
+h = r.get_data(as_text=True)
+exp_pages = max(1, n_ord)
+assert ("стр. 1 из %d" % exp_pages) in h, "orders pagination header"
+assert h.count('class="ocard panel') == 1, "per_page=1 shows exactly one card"
+r = c.get("/orders?src=hh.ru")
+h2 = r.get_data(as_text=True)
+import re as _re
+m2 = _re.search(r'href="(/orders\?[^"]*page=2[^"]*)"', h2)
+assert m2 and "src=hh.ru" in m2.group(1), "pagination links keep filters"
+r = c.get("/orders?page=2")
+assert "стр. 2 из" in r.get_data(as_text=True), "orders page 2"
+r = c.post("/orders/settings", data={"per_page": "0"})
+assert q1("SELECT v FROM kv WHERE k = 'ord_per_page'") == "0", "ord_per_page=all saved"
+h = c.get("/orders").get_data(as_text=True)
+assert ("показано %d из %d" % (n_ord, n_ord)) in h, "per_page=0 shows all orders, no pagination"
+assert "стр. 1 из" not in h, "no pagination when all shown"
+c.post("/orders/settings", data={"per_page": "300"})
+conn = db.get_db()
+conn.execute("DELETE FROM sources WHERE url = 'https://example.com/zs'")
+conn.commit()
+conn.close()
+
 print("smoke OK, total ideas:", TOTAL)
