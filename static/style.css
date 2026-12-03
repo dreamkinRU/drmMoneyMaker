@@ -504,3 +504,100 @@ button.check.on { background: var(--green); border-color: var(--green); color: #
 .ocard-descr { margin: 0 0 6px; }
 .ocard-actions { margin-top: 6px; }
 .orders-head { margin-bottom: 8px; }
+
+/* === Aurora Glow redesign === */
+:root {
+  --panel: #161c28;
+  --panel-2: #1c2433;
+  --border: rgba(255,255,255,0.08);
+  --text: #e6ebf4;
+  --muted: #8b93a7;
+  --red: #f07178;
+  --accent-2: #c792ea;
+  --cyan: #5ec8d8;
+}
+body { font-size: 14px; }
+a { color: var(--cyan); }
+
+/* header: blur + gradient glow */
+.topbar {
+  background: rgba(15,19,27,0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  position: sticky;
+}
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: -40px 0 auto 0;
+  height: 120px;
+  background: radial-gradient(600px 90px at 50% 0%, rgba(122,162,247,0.18), rgba(199,146,234,0.10) 55%, transparent 75%);
+  pointer-events: none;
+  z-index: -1;
+}
+.topbar { position: sticky; z-index: 30; }
+
+/* glass sidebar */
+.oftree {
+  background: rgba(22,28,40,0.6);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* cards: hover accent, 2-line descr */
+.ofeed .panel:hover { border-color: rgba(122,162,247,0.4); }
+.ocard-descr {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ACTIONS: one horizontal group with dividers (key change) */
+.ocard-actions {
+  display: inline-flex;
+  align-items: center;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 0;
+  margin-top: 6px;
+}
+.ocard-actions > * { margin: 0; }
+.ocard-actions > * + * { border-left: 1px solid var(--border); border-radius: 0; }
+.ocard-actions .btn, .ocard-actions button {
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ocard-actions .btn:hover, .ocard-actions button:hover { color: var(--text); background: rgba(255,255,255,0.06); text-decoration: none; }
+.ocard-actions .danger-btn:hover { color: var(--red); background: rgba(240,113,120,0.12); }
+
+/* chips */
+.fchip { font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+
+/* stats strip */
+.stat { padding: 4px 10px; border-radius: 8px; min-width: 68px; }
+.stat-n { font-size: 15px; font-variant-numeric: tabular-nums; }
+.stat-l { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+
+/* toasts: colored left border */
+.toast { border-left: 3px solid var(--accent); }
+.toast.ok { border-left-color: var(--green); }
+.toast.warn { border-left-color: #e0b25e; }
+.toast.err { border-left-color: var(--red); }
+
+/* footer slim */
+.footer { font-size: 11px; color: var(--muted); }
+
+/* focus ring on search */
+.hsearch:focus-within { outline: 1px solid var(--accent); }
