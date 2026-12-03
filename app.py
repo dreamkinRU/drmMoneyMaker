@@ -45,6 +45,17 @@ def health():
     return Response("ok", mimetype="text/plain")
 
 
+def _static_v():
+    import hashlib
+    h = hashlib.md5()
+    for fn in ("static/style.css", "static/app.js"):
+        try:
+            h.update(open(os.path.join(ROOT, fn), "rb").read())
+        except OSError:
+            pass
+    return h.hexdigest()[:8]
+
+
 @app.context_processor
 def inject_nav():
     conn = db.get_db()
@@ -63,7 +74,7 @@ def inject_nav():
             "args_items": args_items, "cur_q": request.args.get("q", ""),
             "upd_behind": upd["behind"], "upd_ahead": upd["ahead"],
             "upd_local": upd["local"], "upd_remote": upd["remote"], "upd_last": upd["last"],
-            "upd_error": upd["error"]}
+            "upd_error": upd["error"], "static_v": _static_v()}
 
 
 def get_or_create_tag(conn, name):
