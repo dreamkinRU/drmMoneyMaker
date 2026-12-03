@@ -521,21 +521,14 @@ a { color: var(--cyan); }
 
 /* header: blur + gradient glow */
 .topbar {
-  background: rgba(15,19,27,0.85);
+  position: sticky;
+  z-index: 30;
+  background:
+    radial-gradient(700px 110px at 50% -30px, rgba(122,162,247,0.28), rgba(199,146,234,0.14) 55%, transparent 78%),
+    rgba(15,19,27,0.88);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  position: sticky;
 }
-.topbar::before {
-  content: "";
-  position: absolute;
-  inset: -40px 0 auto 0;
-  height: 120px;
-  background: radial-gradient(600px 90px at 50% 0%, rgba(122,162,247,0.18), rgba(199,146,234,0.10) 55%, transparent 75%);
-  pointer-events: none;
-  z-index: -1;
-}
-.topbar { position: sticky; z-index: 30; }
 
 /* glass sidebar */
 .oftree {
